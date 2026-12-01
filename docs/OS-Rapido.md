@@ -59,6 +59,7 @@ Extensão para o navegador que **monta o texto da O.S. sozinha** a partir do ate
 | Telefone, endereço, roteador/ONU, cliente desde | Atendimento no MK |
 | Histórico de conexão (quedas) | Aba da prancheta do MK |
 | Sinal e status (LOS / Sem energia) | AutoISP |
+| Telefone da abertura (celular ou ligação) | Huggy e Native |
 | Técnico por bairro | Escala do site de O.S. |
 
 ## Instalação

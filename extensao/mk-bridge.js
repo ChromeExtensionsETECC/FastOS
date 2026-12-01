@@ -23,6 +23,35 @@ if (window === window.top) {
   setInterval(enviarTema, 1500);
   enviarTema();
 
+  // Telefone lido no Huggy e posição/tamanho do checklist (compartilhados entre os sites)
+  const enviarCompartilhados = () => {
+    try {
+      chrome.storage.local.get(["huggy", "huggyLista", "native", "ckPos", "rotulosRelato"], (s) => {
+        window.dispatchEvent(new CustomEvent("etecc-huggylista", { detail: JSON.stringify(s.huggyLista || []) }));
+        window.dispatchEvent(new CustomEvent("etecc-rotulos", { detail: JSON.stringify(s.rotulosRelato || null) }));
+        window.dispatchEvent(new CustomEvent("etecc-huggy", { detail: JSON.stringify(s.huggy || null) }));
+        window.dispatchEvent(new CustomEvent("etecc-native", { detail: JSON.stringify(s.native || null) }));
+        window.dispatchEvent(new CustomEvent("etecc-ckpos", { detail: JSON.stringify(s.ckPos || null) }));
+      });
+    } catch (e) { /* extensão recarregada */ }
+  };
+  setInterval(enviarCompartilhados, 1500);
+  enviarCompartilhados();
+  window.addEventListener("etecc-ckpos-set", (ev) => {
+    try { chrome.storage.local.set({ ckPos: JSON.parse(ev.detail) }); } catch (e) {}
+  });
+
+  // Nome do atendente (campo do popup) -> usado para pré-preencher a abertura do atendimento
+  const enviarAtendente = () => {
+    try {
+      chrome.storage.local.get(["atendente"], (s) => {
+        window.dispatchEvent(new CustomEvent("etecc-atendente", { detail: JSON.stringify(s.atendente || "") }));
+      });
+    } catch (e) { /* extensão recarregada */ }
+  };
+  setInterval(enviarAtendente, 1500);
+  enviarAtendente();
+
   // Técnico da região (para o checklist): o mk-main.js manda o endereço lido no atendimento;
   // aqui cruzamos com a escala do dia (e com os bairros vizinhos que você já escolheu) e devolvemos um resumo.
   let ENDERECO = "";

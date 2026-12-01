@@ -41,6 +41,22 @@
     }
     function gravarPref(win) {
       for (const w of lugares(win)) { try { w.localStorage.setItem(CHAVE, JSON.stringify(pref)); } catch (e) {} }
+      // avisa quem quiser compartilhar a posição/tamanho entre os sites (MK, AutoISP, Huggy)
+      if (opts.aoGravar) { try { opts.aoGravar({ fx: pref.fx, fy: pref.fy, min: !!pref.min, s: pref.s }); } catch (e) {} }
+    }
+    let arrastando = false;
+    // preferência vinda de fora (guardada pela extensão): aplica se mudou e o usuário não está arrastando
+    function definirPref(p) {
+      if (!p || typeof p !== "object" || arrastando) return;
+      const novo = { fx: p.fx, fy: p.fy, min: !!p.min, s: p.s };
+      const atual = pref ? { fx: pref.fx, fy: pref.fy, min: !!pref.min, s: pref.s } : null;
+      if (atual && JSON.stringify(atual) === JSON.stringify(novo)) return;
+      pref = novo;
+      if (!ultimo) return;
+      const box = ultimo.doc.getElementById(ID);
+      ckHtml = "";
+      render(ultimo.doc, ultimo.itens, ultimo.tema);
+      if (box && box._aplicar) box._aplicar();
     }
 
     const escala = () => Math.min(2.6, Math.max(0.7, +(pref && pref.s) || 1));
@@ -80,7 +96,7 @@
 
     function montar(doc) {
       const win = doc.defaultView;
-      pref = lerPref(win);
+      if (!pref) pref = lerPref(win);
       const box = doc.createElement("div");
       box.id = ID;
       box.style.cssText = "position:fixed;right:12px;bottom:80px;z-index:2147483646;width:235px;padding:5px 0;" +
@@ -135,6 +151,7 @@
       box.addEventListener("pointerdown", (ev) => {
         if (ev.button !== 0) return;
         const r = box.getBoundingClientRect();
+        arrastando = true;
         drag = { dx: ev.clientX - r.left, dy: ev.clientY - r.top, x0: ev.clientX, y0: ev.clientY };
         // canto de redimensionar: o arrasto muda a escala (largura + letra) em vez de mover a caixa
         if (ev.target.closest && ev.target.closest('[data-acao="grip"]')) {
@@ -165,6 +182,7 @@
         if (!drag) return;
         const eraRedim = !!drag.redim;
         drag = null;
+        arrastando = false;
         box.style.cursor = "grab";
         if (eraRedim) { if (moveu) gravarPref(win); return; }
         if (moveu) { // guarda a posição como proporção do espaço livre
@@ -190,7 +208,7 @@
       return box;
     }
 
-    return { render };
+    return { render, definirPref };
   }
 
   g.EteccCK = { TEMAS, criar };

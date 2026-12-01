@@ -122,7 +122,12 @@
   }
 
   // ---------- checklist (parte do sinal) ----------
-  const ck = EteccCK.criar({ id: "etecc-checklist-autoisp", posKey: "etecc_ck_pos_autoisp" });
+  // posição, tamanho e minimizado são os mesmos em todos os sites (guardados em chrome.storage "ckPos")
+  const ck = EteccCK.criar({
+    id: "etecc-checklist-autoisp", posKey: "etecc_ck_pos_autoisp",
+    aoGravar: (p) => { try { chrome.storage.local.set({ ckPos: p }); } catch (e) {} },
+  });
+  try { chrome.storage.onChanged.addListener((c, area) => { if (area === "local" && c.ckPos) ck.definirPref(c.ckPos.newValue); }); } catch (e) {}
   let tema = "claro";
   function mostrarChecklist(sinal, status, nome) {
     // só aparece nas telas de cliente (com o cartão da ONU ou o nome do assinante), não no login etc.
@@ -140,7 +145,7 @@
       const sinal = readSinal();
       const status = readStatus();
       const nome = readNome();
-      chrome.storage.local.get(["ckCor"], (s) => { tema = (s && s.ckCor) || "claro"; });
+      chrome.storage.local.get(["ckCor", "ckPos"], (s) => { tema = (s && s.ckCor) || "claro"; if (s && s.ckPos) ck.definirPref(s.ckPos); });
       mostrarChecklist(sinal, status, nome);
       if (!sinal && !status) return;
       // regrava a cada leitura para manter o horário atualizado (valor vale "agora")

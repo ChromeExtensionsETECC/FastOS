@@ -139,6 +139,112 @@
   }
   setInterval(observe, 1500);
 
+  // ---------- abertura do atendimento: pré-preenche o "Relato do Cliente ou Técnico" ----------
+  // Modelo:  RELATO: / TELEFONE: / OPERADOR: <nome da extensão>. O relato é escrito por você.
+  // O telefone fica em branco por enquanto (fonte ainda a definir: tela nativa ou Huggy).
+  let ATENDENTE = "";
+  window.addEventListener("etecc-atendente", (ev) => {
+    try { ATENDENTE = JSON.parse(ev.detail || '""') || ""; } catch (e) { ATENDENTE = ""; }
+  });
+  // Telefone: o último número lido no Huggy (aba aberta na conversa do cliente), se for recente
+  let HUGGY = null;
+  window.addEventListener("etecc-huggy", (ev) => {
+    try { HUGGY = JSON.parse(ev.detail || "null"); } catch (e) { HUGGY = null; }
+  });
+  let ROTULOS = null;
+  window.addEventListener("etecc-rotulos", (ev) => {
+    try { ROTULOS = JSON.parse(ev.detail || "null"); } catch (e) { ROTULOS = null; }
+  });
+  let NATIVE = null;
+  window.addEventListener("etecc-native", (ev) => {
+    try { NATIVE = JSON.parse(ev.detail || "null"); } catch (e) { NATIVE = null; }
+  });
+  let HUGGY_LISTA = [];
+  window.addEventListener("etecc-huggylista", (ev) => {
+    try { HUGGY_LISTA = JSON.parse(ev.detail || "[]") || []; } catch (e) { HUGGY_LISTA = []; }
+  });
+  // nomes comparados sem acento, sem maiúsculas e sem palavras de ligação (de, da, dos...)
+  const LIGACAO = new Set(["de", "da", "do", "das", "dos", "e", "the", "jr", "filho", "neto"]);
+  const tokensNome = (s) => new Set(
+    String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
+      .split(/[^a-z]+/).filter((t) => t.length >= 3 && !LIGACAO.has(t))
+  );
+  // "EDUARDO CAETANO FERREIRA(FUNCIONARIO) CPF: ... COD: ..." -> "EDUARDO CAETANO FERREIRA"
+  function lerNomeAbertura(d) {
+    for (const i of d.querySelectorAll("input")) {
+      const v = String(i.value || "");
+      if (/CPF\s*:|COD\s*:/i.test(v)) return v.split(/\s+CPF\s*:|\s+COD\s*:|\(/i)[0].trim();
+    }
+    return "";
+  }
+  // Telefone da abertura:
+  //  1) com o cliente escolhido no MK: a conversa do Huggy cujo nome divide algum nome/sobrenome com ele
+  //     (mais nomes em comum primeiro; empate = a mais recente);
+  //  2) senão, uma ligação recente do Native (não tem nome para comparar);
+  //  3) sem cliente escolhido ainda: o número lido mais recentemente.
+  // Conversa do Huggy de outra pessoa não é usada (melhor em branco do que o número errado).
+  function lerTelefoneAbertura(nomeMK) {
+    const lim = Date.now() - 60 * 60 * 1000;
+    const nat = NATIVE && NATIVE.tel && NATIVE.t > lim ? NATIVE : null;
+    const lista = (HUGGY_LISTA.length ? HUGGY_LISTA : HUGGY ? [HUGGY] : []).filter((x) => x && x.tel && x.t > lim);
+    const meus = tokensNome(nomeMK);
+    if (!meus.size) {
+      const todos = [...lista, ...(nat ? [nat] : [])].sort((a, b) => b.t - a.t);
+      return todos.length ? todos[0].tel : "";
+    }
+    let melhor = null, nota = 0;
+    for (const h of lista) {
+      const n = [...tokensNome(h.nome)].filter((t) => meus.has(t)).length;
+      if (n > nota || (n === nota && n > 0 && melhor && h.t > melhor.t)) { melhor = h; nota = n; }
+    }
+    return melhor ? melhor.tel : nat ? nat.tel : "";
+  }
+  // Ao clicar na caixa "Relato do Cliente ou Técnico" (vazia), insere o modelo pronto, uma vez por abertura
+  function inserirModelo(ta, w) {
+    if (ta.value.trim() || ta.dataset.eteccPreenchido) return;
+    ta.dataset.eteccPreenchido = "1"; // apagar o texto depois não o recoloca
+    // nomes dos campos: os do popup (engrenagem) ou, em branco, os padrões
+    const rot = (k, pad) => String((ROTULOS && ROTULOS[k]) || "").trim() || pad;
+    const cab = rot("relato", "RELATO:") + " ";
+    const texto = `${cab}\n\n${rot("telefone", "TELEFONE:")} ${lerTelefoneAbertura(lerNomeAbertura(ta.ownerDocument))}\n\n${rot("operador", "OPERADOR:")} ${ATENDENTE}`;
+    ta.value = texto;
+    try { const v = w.webix && w.webix.$$(ta); if (v && v.setValue) v.setValue(texto); } catch (e) {}
+    for (const tipo of ["input", "change"]) ta.dispatchEvent(new Event(tipo, { bubbles: true }));
+    try { ta.focus(); ta.setSelectionRange(cab.length, cab.length); } catch (e) {}
+  }
+  // acha a caixa do relato: o textarea visível cujo "bloco" (até 4 níveis acima) tem o rótulo
+  function acharCaixaRelato(d) {
+    for (const t of d.querySelectorAll("textarea")) {
+      const r = t.getBoundingClientRect();
+      if (r.width < 120 || r.height < 40) continue;
+      let p = t.parentElement;
+      for (let up = 0; p && up < 4; up++, p = p.parentElement) {
+        // o MK usa espaço "não separável" ( ) nos rótulos: por isso \s em vez de espaço comum
+        const txt = p.innerText || "";
+        if (/Relato/i.test(txt)) { // primeiro bloco acima que tem algum rótulo "Relato"
+          if (/Relato\s+do\s+Cliente\s+ou\s+T/i.test(txt) && !/Relato\s+sobre\s+o\s+tempo/i.test(txt)) return t;
+          break;
+        }
+      }
+    }
+    return null;
+  }
+  function preencherAbertura() {
+    for (const w of allFrames(window.top)) {
+      let d;
+      try { d = w.document; } catch (e) { continue; }
+      if (!d.body) continue;
+      const velho = d.getElementById("etecc-ok-relato"); // botão ✅ das versões anteriores
+      if (velho) velho.remove();
+      const ta = acharCaixaRelato(d);
+      if (!ta || ta.dataset.eteccEscuta) continue;
+      ta.dataset.eteccEscuta = "1";
+      ta.addEventListener("focus", () => inserirModelo(ta, w));
+      ta.addEventListener("click", () => inserirModelo(ta, w));
+    }
+  }
+  setInterval(() => { try { preencherAbertura(); } catch (e) {} }, 400);
+
   // ---------- leitura da tela do atendimento ----------
   // "Data cadastro" no cabeçalho do histórico
   function readCadastro(F) {
@@ -274,7 +380,14 @@
   });
 
   // O desenho (caixa, cores, arrastar, minimizar) está em checklist-ui.js, compartilhado com o AutoISP
-  const ck = EteccCK.criar({ id: "etecc-checklist", posKey: "etecc_ck_pos" });
+  // posição/tamanho/minimizado compartilhados com os outros sites: a ponte guarda em chrome.storage "ckPos"
+  const ck = EteccCK.criar({
+    id: "etecc-checklist", posKey: "etecc_ck_pos",
+    aoGravar: (p) => { try { window.dispatchEvent(new CustomEvent("etecc-ckpos-set", { detail: JSON.stringify(p) })); } catch (e) {} },
+  });
+  window.addEventListener("etecc-ckpos", (ev) => {
+    try { ck.definirPref(JSON.parse(ev.detail || "null")); } catch (e) {}
+  });
   function atualizarChecklist() {
     let doc;
     try { doc = window.top.frames[0].document; if (!doc.body) return; } catch (e) { return; }

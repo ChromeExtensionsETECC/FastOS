@@ -65,6 +65,26 @@ $("editarAtalho").addEventListener("click", () => {
 let focarGerar = true;
 $("abrirEmOS").addEventListener("change", (e) => { focarGerar = e.target.checked; store.set({ abrirEmOS: e.target.checked }); });
 
+// ---------- texto do relato (nomes dos campos fixos) ----------
+const ROTULOS_PADRAO = { relato: "RELATO:", telefone: "TELEFONE:", operador: "OPERADOR:" };
+const rotIn = { relato: $("rotRelato"), telefone: $("rotTelefone"), operador: $("rotOperador") };
+function mostrarRotulos(r) {
+  for (const k in rotIn) rotIn[k].value = r[k];
+  atualizarPrevia();
+}
+function atualizarPrevia() {
+  const v = (k) => rotIn[k].value.trim() || ROTULOS_PADRAO[k];
+  $("rotPrevia").textContent = `${v("relato")} \n\n${v("telefone")} (13) 99999-9999\n\n${v("operador")} Seu nome`;
+}
+function guardarRotulos() {
+  const r = {};
+  for (const k in rotIn) r[k] = rotIn[k].value; // o espaço em branco é aparado ao usar; vazio = padrão
+  store.set({ rotulosRelato: r });
+  atualizarPrevia();
+}
+for (const k in rotIn) rotIn[k].addEventListener("input", guardarRotulos);
+$("rotPadrao").addEventListener("click", () => { mostrarRotulos(ROTULOS_PADRAO); guardarRotulos(); });
+
 // =====================================================================
 //  O.S.
 // =====================================================================
@@ -370,7 +390,8 @@ $("abrirSite").addEventListener("click", () => {
 
 // ---------- início ----------
 (async function init() {
-  const s = await store.get(["atendente", "ultimaOS", "rota", "viewAtual", "aliases", "ckCor", "abrirEmOS"]);
+  const s = await store.get(["atendente", "ultimaOS", "rota", "viewAtual", "aliases", "ckCor", "abrirEmOS", "rotulosRelato"]);
+  mostrarRotulos({ ...ROTULOS_PADRAO, ...(s.rotulosRelato || {}) });
   focarGerar = s.abrirEmOS !== false; // padrão: abrir na aba O.S.
   $("abrirEmOS").checked = focarGerar;
   nome.value = s.atendente || "";
