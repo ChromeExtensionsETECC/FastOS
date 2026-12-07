@@ -61,6 +61,8 @@ Extensão para o navegador que **monta o texto da O.S. sozinha** a partir do ate
 | Sinal e status (LOS / Sem energia) | AutoISP |
 | Telefone da abertura (celular ou ligação) | Huggy e Native |
 | Técnico por bairro | Escala do site de O.S. |
+| Endereço (se faltar no log) | Cadastro do cliente no MK, tela "Edição de pessoas ou empresas" (precisa estar aberta uma vez) |
+| Link do Maps | Montado com o endereço (busca do Google Maps) e colocado na O.S. |
 
 ## Instalação
 

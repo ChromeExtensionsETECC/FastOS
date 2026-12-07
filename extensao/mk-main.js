@@ -133,8 +133,9 @@
         c.sess = { rows: g.serialize(), t: Date.now(), grid: g };
       }
     } catch (e) {}
-    // manda o endereço lido para a ponte descobrir o técnico da região
-    try { window.dispatchEvent(new CustomEvent("etecc-endereco", { detail: JSON.stringify(readEndereco()) })); } catch (e) {}
+    try { guardarEnderecoCadastro(); } catch (e) {}
+    // manda o endereço lido (log ou cadastro) para a ponte descobrir o técnico da região
+    try { window.dispatchEvent(new CustomEvent("etecc-endereco", { detail: JSON.stringify(enderecoAtual()) })); } catch (e) {}
     try { atualizarChecklist(); } catch (e) {}
   }
   setInterval(observe, 1500);
@@ -299,6 +300,78 @@
     }
     return "";
   }
+  // ---------- endereço do cadastro (tela "Edição de pessoas ou empresas") ----------
+  // Plano B do endereço: se o log do atendimento não tem, usa o do cadastro quando essa tela está (ou esteve)
+  // aberta para o mesmo cliente. O que foi lido fica guardado por cliente (CACHE[nome].endCad).
+  // Valor do campo (input/select) logo abaixo do rótulo
+  function campoPerto(d, re) {
+    const labs = [...d.querySelectorAll("*")].filter(
+      (e) => e.children.length <= 1 && re.test(e.textContent || "") && e.getBoundingClientRect().width > 0
+    );
+    if (!labs.length) return "";
+    const campos = [...d.querySelectorAll("input, select, textarea")].filter(
+      (i) => i.type !== "hidden" && i.type !== "checkbox" && i.getBoundingClientRect().width > 0
+    );
+    for (const lab of labs) {
+      const lr = lab.getBoundingClientRect();
+      let melhor = null, dist = 1e9;
+      for (const c of campos) {
+        const r = c.getBoundingClientRect(), dx = r.left - lr.left, dy = r.top - lr.bottom;
+        if (Math.abs(dx) > 40 || dy < -8 || dy > 40) continue;
+        const dd = Math.hypot(dx, dy);
+        if (dd < dist) { dist = dd; melhor = c; }
+      }
+      if (melhor) {
+        const v = melhor.tagName === "SELECT" ? (melhor.selectedOptions[0] || {}).text : melhor.value;
+        return String(v || "").replace(/\s+/g, " ").trim();
+      }
+    }
+    return "";
+  }
+  const rotuloCampo = (nome) => new RegExp("^\\s*" + nome + "\\s*\\*?\\s*$", "i");
+  function readEnderecoCadastro() {
+    for (const w of allFrames(window.top)) {
+      let d;
+      try { d = w.document; } catch (e) { continue; }
+      if (!d.body) continue;
+      const logradouro = campoPerto(d, rotuloCampo("Logradouro"));
+      if (!logradouro) continue;
+      const c = {
+        nome: campoPerto(d, rotuloCampo("Nome\\s*\\/\\s*Raz.o\\s+Social")),
+        logradouro,
+        numero: campoPerto(d, rotuloCampo("N.mero")),
+        compl: campoPerto(d, rotuloCampo("Complemento")),
+        bairro: campoPerto(d, rotuloCampo("Bairro")),
+        cidade: campoPerto(d, rotuloCampo("Cidade")),
+        estado: campoPerto(d, rotuloCampo("Estado")),
+        cep: campoPerto(d, rotuloCampo("Cep")),
+      };
+      if (c.nome && c.cidade) return c;
+    }
+    return null;
+  }
+  // no mesmo formato do log ("Rua X número 373 CASA Bairro - Cidade"), que é o que a escala de técnicos entende
+  const enderecoParaRota = (c) => `${c.logradouro} número ${c.numero || "S/N"} ${c.compl} ${c.bairro} - ${c.cidade}`.replace(/\s+/g, " ").trim();
+  const enderecoParaMaps = (c) => [c.logradouro + (c.numero ? ", " + c.numero : ""), c.bairro, c.cidade + (c.estado ? " - " + c.estado : ""), c.cep].filter(Boolean).join(", ");
+  function guardarEnderecoCadastro() {
+    const key = clientKey(), cad = key && readEnderecoCadastro();
+    if (!cad) return;
+    const meus = tokensNome(key), dele = tokensNome(cad.nome);
+    const iguais = [...dele].filter((t) => meus.has(t)).length;
+    if (!meus.size || iguais < Math.min(2, meus.size)) return; // é o cadastro de outra pessoa: não usa
+    entry(key).endCad = { rota: enderecoParaRota(cad), maps: enderecoParaMaps(cad), t: Date.now() };
+  }
+  const enderecoCadastro = () => (CACHE[clientKey()] || {}).endCad || null;
+  // endereço usado na O.S., no checklist e na escala: o do log; se faltar, o do cadastro
+  const enderecoAtual = () => readEndereco() || (enderecoCadastro() || {}).rota || "";
+  // Link do Google Maps (busca pelo endereço, sem chave nem consulta externa: abre o Maps já no endereço)
+  function linkMaps() {
+    const log = readEndereco();
+    const cad = enderecoCadastro();
+    const q = log ? log.replace(/\s+n[úu]mero\s+/i, ", ").replace(/\s+-\s+/g, ", ").replace(/\s+/g, " ").trim() : (cad ? cad.maps : "");
+    return q ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q) : "";
+  }
+
   function extractPhone(s) {
     const cleaned = s.replace(/\+?55[\s-]?(?=\(?\d{2}\)?[\s-]?\d{4,5}[\s-]?\d{4})/g, "");
     const m = cleaned.match(/\(?(\d{2})\)?[\s.-]?(\d{4,5})[\s.-]?(\d{4})(?!\d)/);
@@ -356,13 +429,16 @@
     const c = CACHE[clientKey()] || {};
     const equip = readEquipamentos();
     const tel = readTelefone();
-    const end = readEndereco();
+    const endLog = readEndereco();
+    const end = enderecoAtual();
+    const maps = linkMaps();
     const desde = c.cadastro || "";
     const sg = escolherSinal(AUTOISP, clientKey());
     return [
       { t: "Sinal", ok: !!sg.sinal, v: sg.sinal || (sg.aviso || "abra o cliente no AutoISP") },
       { t: "Telefone", ok: !!tel, v: tel || "não achei no log" },
-      { t: "Endereço", ok: !!end, v: end || "não achei no log" },
+      { t: "Endereço", ok: !!end, v: end ? (endLog ? end : end + " (do cadastro)") : "não achei no log; abra o cadastro do cliente" },
+      { t: "Maps", ok: !!maps, v: maps ? "link pronto" : "depende do endereço" },
       { t: "Técnico", ok: !!end && TECNICO.ok, v: end ? (TECNICO.linha || "consultando…") : "depende do endereço" },
       {
         t: "Equip.", ok: !!(equip.roteador && equip.onu),
@@ -433,7 +509,7 @@
       .sort((a, b) => b.ini - a.ini)
       .map((s) => ({ inicio: fmtDTS(s.ini), fim: s.fim ? fmtDTS(s.fim) : "", motivo: s.motivo }));
 
-    return { clienteDesde, telefone, roteador: equip.roteador, onu: equip.onu, quedas };
+    return { clienteDesde, telefone, roteador: equip.roteador, onu: equip.onu, quedas, maps: linkMaps() };
   }
 
   // ---------- sinal da fibra (lido no AutoISP pelo autoisp.js) ----------
@@ -474,6 +550,7 @@
     L.push(`ONU: ${d.onu || ""}`);
     L.push(`Contato: ${d.telefone || ""}`);
     L.push(`Cliente desde: ${d.clienteDesde || ""}`);
+    L.push(`Link do Maps: ${d.maps || ""}`);
     L.push("");
     L.push("=== DETALHES DA SOLICITAÇÃO ===");
     L.push("");
@@ -503,7 +580,7 @@
   function estado() {
     if (!findAtendFrame()) return { aberto: false };
     const c = CACHE[clientKey()] || {};
-    return { aberto: true, sess: !!fresh(c.sess), endereco: readEndereco() };
+    return { aberto: true, sess: !!fresh(c.sess), endereco: enderecoAtual() };
   }
   let gerando = false;
   window.addEventListener("etecc-gerar", async (ev) => {
@@ -529,4 +606,5 @@
   });
 
   window.__etecc_buildTexto = buildTexto; // depuração
+  window.__etecc_dbg = { enderecoAtual, linkMaps, readEnderecoCadastro };
 })();
