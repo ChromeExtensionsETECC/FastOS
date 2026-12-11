@@ -25,7 +25,7 @@ function mostrar(view) {
   $("engrenagem").classList.toggle("on", view === "config");
   if (view !== "config") store.set({ viewAtual: view });
   if (view === "rota") $("busca").focus();
-  if (view === "config") carregarAtalho();
+  if (view === "config") { carregarAtalho(); carregarCfg(); checarVersaoNova(); }
 }
 document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => mostrar(b.dataset.view)));
 $("engrenagem").addEventListener("click", () => mostrar($("view-config").classList.contains("hide") ? "config" : viewAnterior));
@@ -63,6 +63,35 @@ $("editarAtalho").addEventListener("click", () => {
   }
 });
 let focarGerar = true;
+// recursos ligados/desligados (padrão: tudo ligado)
+const CFG_PADRAO = { ckMk: true, ckAutoisp: true, preRelato: true, telAbertura: false }; // telefone na abertura: desligado por padrão
+const CFG_CAMPOS = { cfgCkMk: "ckMk", cfgCkAutoisp: "ckAutoisp", cfgPreRelato: "preRelato", cfgTelAbertura: "telAbertura" };
+async function carregarCfg() {
+  const s = await store.get(["cfg"]);
+  const cfg = { ...CFG_PADRAO, ...(s.cfg || {}) };
+  for (const id in CFG_CAMPOS) $(id).checked = cfg[CFG_CAMPOS[id]] !== false;
+}
+for (const id in CFG_CAMPOS) {
+  $(id).addEventListener("change", async () => {
+    const s = await store.get(["cfg"]);
+    store.set({ cfg: { ...CFG_PADRAO, ...(s.cfg || {}), [CFG_CAMPOS[id]]: $(id).checked } });
+  });
+}
+// atualização pelo GitHub (a página atualizar.html faz o trabalho; o seletor de pasta não funciona dentro do popup)
+const VERSAO = hasChrome && chrome.runtime && chrome.runtime.getManifest ? chrome.runtime.getManifest().version : "?";
+$("verTxt").textContent = "Versão " + VERSAO;
+$("abrirAtualizar").addEventListener("click", () => { if (hasChrome) chrome.tabs.create({ url: chrome.runtime.getURL("atualizar.html") }); });
+async function checarVersaoNova() {
+  try {
+    const r = await fetch("https://raw.githubusercontent.com/ChromeExtensionsETECC/FastOS/main/extensao/manifest.json?t=" + Date.now(), { cache: "no-store" });
+    const v = (await r.json()).version;
+    const a = v.split(".").map(Number), b = VERSAO.split(".").map(Number);
+    let nova = false;
+    for (let i = 0; i < 3; i++) { if ((a[i] || 0) !== (b[i] || 0)) { nova = (a[i] || 0) > (b[i] || 0); break; } }
+    $("verNova").textContent = nova ? "Versão " + v + " disponível no GitHub." : "Você está na versão mais recente.";
+    if (nova) $("abrirAtualizar").textContent = "atualizar para " + v + " ↗";
+  } catch (e) { /* sem rede */ }
+}
 $("abrirEmOS").addEventListener("change", (e) => { focarGerar = e.target.checked; store.set({ abrirEmOS: e.target.checked }); });
 
 // ---------- texto do relato (nomes dos campos fixos) ----------
@@ -93,14 +122,122 @@ const gerar = $("gerar"), texto = $("texto"), copiar = $("copiar");
 
 nome.addEventListener("input", () => store.set({ atendente: nome.value.trim() }));
 
+async function geocodificar(q) {
+  const m = q.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+  if (m) return { lat: m[1], lng: m[2] };
+  const partes = q.split(",").map((x) => x.trim()).filter(Boolean);
+  const semCep = partes.filter((x) => !/^\d{5}-?\d{3}$/.test(x));
+  const vars = [q, semCep.join(", ")];
+  if (semCep.length > 3) vars.push([semCep[0], semCep[1], semCep[semCep.length - 1]].join(", ")); // mesma ordem do site
+  if (semCep.length > 2) vars.push([semCep[0], semCep[semCep.length - 1]].join(", "));
+  for (const v of [...new Set(vars)]) {
+    try {
+      const r = await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=br&accept-language=pt-BR&q=" + encodeURIComponent(v));
+      const a = r.ok ? await r.json() : [];
+      if (a && a[0]) return { lat: a[0].lat, lng: a[0].lon };
+    } catch (e) {}
+  }
+  return null;
+}
+let miniMapaQ = "";
+function atualizarMiniMapa() {
+  const m = /Link do Maps:\s*(\S+)/.exec(texto.value);
+  let q = "";
+  try { if (m) q = new URL(m[1]).searchParams.get("query") || ""; } catch (e) {}
+  const box = $("miniMapa");
+  if (m) $("miniMapaAbrir").href = m[1];
+  if (!q && m && /^https:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps)\//i.test(m[1]) && hasChrome && chrome.runtime && chrome.runtime.sendMessage) {
+    // link curto: a extensão descobre as coordenadas pelo link final
+    if (m[1] === miniMapaQ) return;
+    miniMapaQ = m[1];
+    const curto = m[1];
+    chrome.runtime.sendMessage({ type: "resolverMaps", url: curto }, (r) => {
+      void chrome.runtime.lastError;
+      const f = r && r.ok && /@(-?\d+\.\d+),(-?\d+\.\d+)/.exec(r.url);
+      if (!f || miniMapaQ !== curto) { box.classList.add("hide"); return; }
+      const la = Number(f[1]), lo = Number(f[2]), d = 0.0018;
+      const pl = /\/place\/([^/@]+)/.exec(r.url);
+      $("miniMapaEnd").textContent = "📍 " + (pl ? decodeURIComponent(pl[1].replace(/\+/g, " ")) : "Link do Maps do cadastro");
+      $("miniMapaFrame").setAttribute("src", "https://www.openstreetmap.org/export/embed.html?bbox=" + [lo - d * 1.6, la - d, lo + d * 1.6, la + d].join(",") + "&layer=mapnik&marker=" + la + "," + lo);
+      box.classList.remove("hide");
+    });
+    return;
+  }
+  if (!q) { box.classList.add("hide"); miniMapaQ = ""; return; }
+  box.classList.remove("hide");
+  $("miniMapaEnd").textContent = "📍 " + q;
+  if (q === miniMapaQ) return;
+  miniMapaQ = q;
+  const frame = $("miniMapaFrame");
+  frame.setAttribute("src", "https://www.google.com/maps?q=" + encodeURIComponent(q) + "&z=17&output=embed"); // provisório
+  geocodificar(q).then((g) => {
+    if (g && miniMapaQ === q) { const d = 0.0018, la = Number(g.lat), lo = Number(g.lng); frame.setAttribute("src", "https://www.openstreetmap.org/export/embed.html?bbox=" + [lo - d * 1.6, la - d, lo + d * 1.6, la + d].join(",") + "&layer=mapnik&marker=" + la + "," + lo); } // com pino e ruas
+  });
+}
+
+// ---------- O.S. em janelas: cada O.S. abre como uma "mini extensão" ao lado da outra ----------
+const JAN_ID = new URLSearchParams(location.search).get("aba") || "main";
+const EH_JANELA = JAN_ID !== "main";
+let minhaAba = { id: JAN_ID, nome: "", texto: "" };
+const abaAtiva = () => minhaAba;
+const salvarAbas = () => {
+  const o = { ["osJan_" + JAN_ID]: minhaAba };
+  if (!EH_JANELA) o.ultimaOS = minhaAba.texto;
+  store.set(o);
+};
+function desenharAbas() {
+  $("osTituloNome").textContent = minhaAba.nome || (EH_JANELA ? "Nova O.S." : "O.S.");
+  document.title = minhaAba.nome ? minhaAba.nome + " · O.S. Rápido" : "O.S. Rápido";
+  $("osFechar").classList.toggle("hide", !EH_JANELA);
+}
+function exibirAbaAtiva() {
+  const t = abaAtiva();
+  status.textContent = ""; erro.textContent = "";
+  $("confirma").classList.add("hide");
+  if (t.texto) mostrarTexto(t.texto);
+  else {
+    texto.value = ""; texto.style.display = "none";
+    $("acoesTexto").classList.add("hide");
+    $("miniMapa").classList.add("hide");
+  }
+  desenharAbas();
+}
+async function novaAba() {
+  if (!hasChrome || !chrome.windows) return;
+  const id = "j" + Date.now();
+  await store.set({ ["osJan_" + id]: { id, nome: "", texto: "" } });
+  const st = await store.get(["osJanelas"]);
+  const vivas = [];
+  for (const jn of st.osJanelas || []) { // só as janelas que ainda estão abertas
+    const ok = await new Promise((r) => chrome.windows.get(jn.win, () => r(!chrome.runtime.lastError)));
+    if (ok) vivas.push(jn);
+  }
+  const W = 410, H = 760, n = vivas.length;
+  const left = Math.round((screen.availLeft || 0) + 20 + (n % 4) * (W + 8));
+  const top = Math.round((screen.availTop || 0) + 30 + Math.floor(n / 4) * 40);
+  chrome.windows.create({ url: chrome.runtime.getURL("popup.html?aba=" + id), type: "popup", width: W, height: H, left, top }, (w) => {
+    if (w) { vivas.push({ id, win: w.id }); store.set({ osJanelas: vivas }); }
+  });
+}
+async function fecharAba() {
+  if (!EH_JANELA) return;
+  if (minhaAba.texto && !confirm("Fechar esta O.S. (" + (minhaAba.nome || "sem nome") + ")? O texto dela será perdido.")) return;
+  const st = await store.get(["osJanelas"]);
+  chrome.storage.local.remove("osJan_" + JAN_ID);
+  chrome.storage.local.set({ osJanelas: (st.osJanelas || []).filter((x) => x.id !== JAN_ID) }, () => window.close());
+}
+$("osNova").addEventListener("click", novaAba);
+$("osFechar").addEventListener("click", fecharAba);
+
 function mostrarTexto(t) {
   texto.value = t;
+  atualizarMiniMapa();
   texto.style.display = "block";
   $("acoesTexto").classList.remove("hide");
 }
 
 // Salva automaticamente tudo que for digitado/editado (o popup fecha sozinho ao clicar fora)
-texto.addEventListener("input", () => store.set({ ultimaOS: texto.value }));
+texto.addEventListener("input", () => { abaAtiva().texto = texto.value; salvarAbas(); atualizarMiniMapa(); });
 
 // Limpar o texto atual, com confirmação
 $("limpar").addEventListener("click", () => {
@@ -114,10 +251,11 @@ $("naoLimpar").addEventListener("click", () => {
 $("simLimpar").addEventListener("click", () => {
   texto.value = "";
   texto.style.display = "none";
+  $("miniMapa").classList.add("hide");
   $("confirma").classList.add("hide");
   $("acoesTexto").classList.add("hide");
   status.textContent = "";
-  store.set({ ultimaOS: "" });
+  const ta = abaAtiva(); ta.texto = ""; ta.nome = ""; salvarAbas(); desenharAbas();
 });
 async function copiarTexto() {
   try { await navigator.clipboard.writeText(texto.value); }
@@ -131,7 +269,14 @@ let port = null;
 async function conectar() {
   if (!hasChrome || !chrome.tabs) { gerar.disabled = true; return; }
   // callback (em vez de promessa) para funcionar igual em Chrome, Edge, Opera, Brave, Vivaldi e Firefox
-  const [tab] = await new Promise((res) => chrome.tabs.query({ active: true, currentWindow: true }, (t) => res(t || [])));
+  let tab;
+  if (EH_JANELA) { // janela própria: usa a aba do MK mexida por último
+    const todas = await new Promise((res) => chrome.tabs.query({ url: "https://sac.eteccnet.com.br/*" }, (t) => res(t || [])));
+    todas.sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0));
+    tab = todas[0];
+  } else {
+    [tab] = await new Promise((res) => chrome.tabs.query({ active: true, currentWindow: true }, (t) => res(t || [])));
+  }
   if (!tab || !/^https:\/\/sac\.eteccnet\.com\.br\//.test(tab.url || "")) {
     estado.textContent = "Abra a aba do MK para gerar a O.S.";
     gerar.disabled = true;
@@ -152,13 +297,16 @@ async function conectar() {
       estado.textContent = !s.aberto ? "Nenhum atendimento aberto." : (s.sess ? "Histórico de conexão já visto ✓" : "");
       enderecoCliente = (s.aberto && s.endereco) || "";
       renderRota();
+    } else if (m.type === "cliente") {
+      const t = abaAtiva();
+      if (m.payload) { t.nome = String(m.payload).trim(); desenharAbas(); }
     } else if (m.type === "status") {
       status.textContent = m.payload;
     } else if (m.type === "result") {
       gerar.disabled = false;
       status.textContent = /^Sinal/.test(status.textContent) ? "Pronto · copiado ✓ · " + status.textContent : "Pronto · copiado ✓";
       mostrarTexto(m.payload);
-      store.set({ ultimaOS: m.payload });
+      abaAtiva().texto = m.payload; salvarAbas();
       copiarTexto();
     } else if (m.type === "error") {
       gerar.disabled = false;
@@ -390,13 +538,16 @@ $("abrirSite").addEventListener("click", () => {
 
 // ---------- início ----------
 (async function init() {
-  const s = await store.get(["atendente", "ultimaOS", "rota", "viewAtual", "aliases", "ckCor", "abrirEmOS", "rotulosRelato"]);
+  const s = await store.get(["atendente", "ultimaOS", "osJan_" + JAN_ID, "rota", "viewAtual", "aliases", "ckCor", "abrirEmOS", "rotulosRelato"]);
   mostrarRotulos({ ...ROTULOS_PADRAO, ...(s.rotulosRelato || {}) });
   focarGerar = s.abrirEmOS !== false; // padrão: abrir na aba O.S.
   $("abrirEmOS").checked = focarGerar;
   nome.value = s.atendente || "";
   desenharCores(s.ckCor || "claro");
-  if (s.ultimaOS) mostrarTexto(s.ultimaOS);
+  const salva = s["osJan_" + JAN_ID];
+  if (salva) minhaAba = { id: JAN_ID, nome: salva.nome || "", texto: salva.texto || "" };
+  else if (!EH_JANELA && s.ultimaOS) minhaAba.texto = s.ultimaOS;
+  exibirAbaAtiva();
   rota = s.rota || null;
   aliases = s.aliases || {};
   renderRota();

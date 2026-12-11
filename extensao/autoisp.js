@@ -151,7 +151,9 @@
   });
   try { chrome.storage.onChanged.addListener((c, area) => { if (area === "local" && c.ckPos) ck.definirPref(c.ckPos.newValue); }); } catch (e) {}
   let tema = "claro";
+  let cfgCk = true; // "Checklist no AutoISP" nas configurações
   function mostrarChecklist(sinal, status, nome) {
+    if (!cfgCk) { ck.render(document, null, tema); return; }
     // só aparece nas telas de cliente (com o cartão da ONU ou o nome do assinante), não no login etc.
     if (!sinal && !status && !nome && !cartaoOnu()) { ck.render(document, null, tema); return; }
     const tem = !!(sinal || status);
@@ -167,7 +169,7 @@
       const sinal = readSinal();
       const status = readStatus();
       const nome = readNome();
-      chrome.storage.local.get(["ckCor", "ckPos"], (s) => { tema = (s && s.ckCor) || "claro"; if (s && s.ckPos) ck.definirPref(s.ckPos); });
+      chrome.storage.local.get(["ckCor", "ckPos", "cfg"], (s) => { tema = (s && s.ckCor) || "claro"; cfgCk = !(s && s.cfg && s.cfg.ckAutoisp === false); if (s && s.ckPos) ck.definirPref(s.ckPos); });
       mostrarChecklist(sinal, status, nome);
       if (!sinal && !status) return;
       // regrava a cada leitura para manter o horário atualizado (valor vale "agora")

@@ -26,6 +26,8 @@ $firefox = Join-Path $dist "firefox"
 Copiar $firefox
 $mf = $manifest | ConvertTo-Json -Depth 20 | ConvertFrom-Json
 $mf.PSObject.Properties.Remove("minimum_chrome_version")
+# Firefox não aceita service_worker no MV3: usa a lista de scripts de segundo plano
+if ($mf.background -and $mf.background.service_worker) { $mf.background = [pscustomobject]@{ scripts = @($mf.background.service_worker) } }
 $mf | Add-Member -NotePropertyName "browser_specific_settings" -NotePropertyValue ([pscustomobject]@{
   gecko = [pscustomobject]@{ id = "os-rapido@etecc.local"; strict_min_version = "128.0" }
 })

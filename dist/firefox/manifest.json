@@ -1,15 +1,22 @@
 ﻿{
     "manifest_version":  3,
     "name":  "O.S. Rápido - MK",
-    "version":  "0.14.0",
-    "description":  "Gera o texto da O.S. a partir do atendimento no MK e mostra o técnico da região na escala do dia (lida do site de O.S.).",
+    "version":  "0.16.0",
+    "description":  "Gera o texto da O.S. a partir do atendimento no MK, mostra o técnico da região na escala do dia e envia os dados ao Service Desk.",
     "permissions":  [
                         "storage",
                         "activeTab",
                         "clipboardWrite"
                     ],
     "host_permissions":  [
-                             "https://firestore.googleapis.com/*"
+                             "https://firestore.googleapis.com/*",
+                             "https://nominatim.openstreetmap.org/*",
+                             "https://sac.eteccnet.com.br/*",
+                             "https://maps.app.goo.gl/*",
+                             "https://goo.gl/*",
+                             "https://www.google.com/*",
+                             "https://raw.githubusercontent.com/*",
+                             "https://api.github.com/*"
                          ],
     "icons":  {
                   "16":  "icons/icon-16.png",
@@ -88,8 +95,23 @@
                                            "native.js"
                                        ],
                                 "run_at":  "document_idle"
+                            },
+                            {
+                                "matches":  [
+                                                "https://service-desk-atualizado.vercel.app/*",
+                                                "http://localhost:3000/*"
+                                            ],
+                                "js":  [
+                                           "servicedesk.js"
+                                       ],
+                                "run_at":  "document_idle"
                             }
                         ],
+    "background":  {
+                       "scripts":  [
+                                       "background.js"
+                                   ]
+                   },
     "browser_specific_settings":  {
                                       "gecko":  {
                                                     "id":  "os-rapido@etecc.local",

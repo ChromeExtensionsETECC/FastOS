@@ -39,3 +39,13 @@ Se a tecla não funcionar, ela pode estar em uso por outro programa ou extensão
 1. Recarregue a aba do MK (F5).
 2. Abra um atendimento: o checklist aparece no canto da tela.
 3. Clique no ícone da extensão: aba **O.S.** (gerar o texto) e aba **Rota** (técnico por região/endereço).
+
+## Integração com o Service Desk
+A extensão envia ao site do Service Desk (service-desk-atualizado.vercel.app e localhost:3000) os dados do atendimento aberto no MK
+(link do Maps, endereço, telefone, equipamentos, histórico de quedas, sinal e relato). No site, o botão **Puxar do FastOS** preenche a O.S.
+
+## Configurações e atualização
+Na engrenagem do popup: ligar/desligar o checklist do MK, o checklist do AutoISP, o pré-relato e o telefone no pré-relato (desligado por padrão).
+Em **Atualização** o botão abre a página que baixa a versão mais nova deste repositório e grava na pasta da extensão
+(Chromium; no Brave pode ser preciso ativar `brave://flags/#file-system-access-api`). Para a atualização funcionar,
+publique aqui a pasta `extensao/` com a versão do `manifest.json` aumentada.

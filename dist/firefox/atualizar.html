@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8">
+<title>Atualizar O.S. Rápido</title>
+<style>
+  body { font: 14px/1.5 system-ui, "Segoe UI", Arial, sans-serif; max-width: 560px; margin: 40px auto; padding: 0 16px; color: #222; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .muted { color: #666; font-size: 13px; }
+  .box { border: 1px solid #ddd; border-radius: 10px; padding: 14px; margin-top: 14px; }
+  button { padding: 9px 14px; border: 0; border-radius: 8px; background: #7c3aed; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+  button.sec { background: #eee; color: #222; }
+  button:disabled { opacity: .5; cursor: default; }
+  #log { white-space: pre-wrap; font: 12px/1.5 Consolas, monospace; margin-top: 10px; max-height: 240px; overflow: auto; }
+  .ok { color: #15803d; font-weight: 600; } .err { color: #b91c1c; font-weight: 600; }
+</style>
+</head>
+<body>
+  <h1>Atualizar O.S. Rápido</h1>
+  <div class="muted">Baixa a versão mais nova do GitHub (ChromeExtensionsETECC/FastOS) e instala na pasta da extensão.</div>
+  <div class="box">
+    <div>Versão instalada: <b id="vAtual">…</b> · Versão no GitHub: <b id="vNova">…</b></div>
+    <div id="situacao" class="muted" style="margin-top:6px"></div>
+    <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+      <button id="atualizar">Atualizar agora</button>
+      <button id="verificar" class="sec">Verificar de novo</button>
+      <button id="trocarPasta" class="sec">Escolher outra pasta</button>
+    </div>
+    <div id="log"></div>
+  </div>
+  <div class="muted" style="margin-top:12px">
+    Na primeira vez, escolha a pasta onde a extensão está instalada (a que tem o arquivo <code>manifest.json</code>).
+    O navegador pede permissão para gravar nela; depois ele lembra da pasta. Ao terminar, a extensão recarrega sozinha;
+    depois, dê F5 nas abas do MK, AutoISP, Huggy e Native.
+  </div>
+  <script src="atualizar.js"></script>
+</body>
+</html>

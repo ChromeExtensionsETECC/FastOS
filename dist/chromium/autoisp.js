@@ -6,7 +6,12 @@
   "use strict";
   if (window !== window.top) return;
 
-  const LABEL = /^\s*Atenuação Rx ONU\s*:?(?:\s+[^\n]{0,40})?\s*$/i; // rótulo, com ou sem o valor no mesmo elemento
+  // O sinal aparece em duas telas do AutoISP: "Atenuação Rx ONU" (tela da ONU) e "ONU Status" (cartão
+  // Equipamento da tela de Assinantes, com o valor numa etiqueta verde, ex.: -20.00 dBm)
+  const NOME_ROTULO = "(?:Atenuação Rx ONU|ONU Status)";
+  const ROT_BUSCA = new RegExp(NOME_ROTULO, "i");
+  const LABEL = new RegExp("^\\s*" + NOME_ROTULO + "\\s*:?(?:\\s+[^\\n]{0,40})?\\s*$", "i"); // rótulo, com ou sem o valor no mesmo elemento
+  const SEM_ROTULO = new RegExp("^\\s*" + NOME_ROTULO + "\\s*:?\\s*", "i");
   const DBM = /(-?\d+(?:[.,]\d+)?)\s*dBm/i;
 
   // Região (cartão) da ONU: sobe a partir do rótulo "Atenuação Rx ONU" até achar o bloco com os campos da ONU
@@ -18,7 +23,7 @@
       let p = el.parentElement, primeiro = null;
       for (let up = 0; p && up < 5; up++, p = p.parentElement) {
         const t = p.innerText || "";
-        if (!/Atenuação Rx ONU/i.test(t)) continue;
+        if (!ROT_BUSCA.test(t)) continue;
         primeiro = primeiro || { el, p, up };
         if (/Alarmes|Dist[âa]ncia|OLT/i.test(t)) return { el, p, up }; // o cartão com os campos da ONU
       }
@@ -37,9 +42,9 @@
       let p = el.parentElement;
       for (let up = 0; p && up < 5; up++, p = p.parentElement) {
         const txt = p.innerText || "";
-        const i = txt.search(/Atenuação Rx ONU/i);
-        if (i < 0) continue;
-        const resto = txt.slice(i + "Atenuação Rx ONU".length);
+        const mr = txt.match(ROT_BUSCA);
+        if (!mr) continue;
+        const resto = txt.slice(mr.index + mr[0].length);
         const m = resto.match(DBM);
         if (!m) continue;
         const entre = resto.slice(0, m.index);
@@ -91,7 +96,7 @@
         const linhas = (p.innerText || "").split(/[\r\n\t]+/).map((l) => l.trim()).filter(Boolean);
         const i = linhas.findIndex((l) => LABEL.test(l));
         if (i < 0) continue;
-        const mesmaLinha = (linhas[i].replace(/^\s*Atenuação Rx ONU\s*:?\s*/i, "") || "").trim();
+        const mesmaLinha = (linhas[i].replace(SEM_ROTULO, "") || "").trim();
         if (mesmaLinha) return mesmaLinha;
         if (linhas[i + 1] && !/^(Atenuação|Dist[âa]ncia|Alarmes|OLT)/i.test(linhas[i + 1])) return linhas[i + 1];
       }
@@ -108,7 +113,24 @@
 
   // Nome: linha logo abaixo de "Assinante ID: ..." no cartão do topo
   function readNome() {
-    const el = [...document.querySelectorAll("*")].find(
+    // tela de Assinantes: "Assinante: NOME COMPLETO" na mesma linha ("Assinante ID:" não entra, tem ID antes do ":")
+    // (o rótulo e o valor podem estar em elementos separados: sobe até achar a linha inteira)
+    const nomeOk = (v) => v && !/^\d+$/.test(v) && !/:\s*$/.test(v);
+    const rotulos = [...document.querySelectorAll("*")].filter(
+      (e) => e.children.length === 0 && /^\s*Assinante:\s*$/.test(e.textContent || "") && e.getClientRects().length
+    );
+    for (const r of rotulos) {
+      let q = r.parentElement;
+      for (let up = 0; q && up < 3; up++, q = q.parentElement) {
+        const linhas = (q.innerText || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        const i = linhas.findIndex((l) => /^Assinante:/.test(l));
+        if (i < 0) continue;
+        const v = linhas[i].replace(/^Assinante:\s*/, "") || linhas[i + 1] || "";
+        if (nomeOk(v)) return v;
+        break;
+      }
+    }
+    const el =[...document.querySelectorAll("*")].find(
       (e) => e.children.length <= 1 && /^\s*Assinante ID:/i.test(e.textContent || "") && e.getClientRects().length
     );
     if (!el) return "";
@@ -116,7 +138,7 @@
     for (let up = 0; p && up < 4; up++, p = p.parentElement) {
       const linhas = (p.innerText || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
       const i = linhas.findIndex((l) => /^Assinante ID:/i.test(l));
-      if (i >= 0 && linhas[i + 1] && !/:\s*\d*$/.test(linhas[i + 1])) return linhas[i + 1];
+      if (i >= 0 && linhas[i + 1] && !/:\s*\d*$/.test(linhas[i + 1]) && !/^\d+$/.test(linhas[i + 1])) return linhas[i + 1];
     }
     return "";
   }
@@ -129,7 +151,9 @@
   });
   try { chrome.storage.onChanged.addListener((c, area) => { if (area === "local" && c.ckPos) ck.definirPref(c.ckPos.newValue); }); } catch (e) {}
   let tema = "claro";
+  let cfgCk = true; // "Checklist no AutoISP" nas configurações
   function mostrarChecklist(sinal, status, nome) {
+    if (!cfgCk) { ck.render(document, null, tema); return; }
     // só aparece nas telas de cliente (com o cartão da ONU ou o nome do assinante), não no login etc.
     if (!sinal && !status && !nome && !cartaoOnu()) { ck.render(document, null, tema); return; }
     const tem = !!(sinal || status);
@@ -145,7 +169,7 @@
       const sinal = readSinal();
       const status = readStatus();
       const nome = readNome();
-      chrome.storage.local.get(["ckCor", "ckPos"], (s) => { tema = (s && s.ckCor) || "claro"; if (s && s.ckPos) ck.definirPref(s.ckPos); });
+      chrome.storage.local.get(["ckCor", "ckPos", "cfg"], (s) => { tema = (s && s.ckCor) || "claro"; cfgCk = !(s && s.cfg && s.cfg.ckAutoisp === false); if (s && s.ckPos) ck.definirPref(s.ckPos); });
       mostrarChecklist(sinal, status, nome);
       if (!sinal && !status) return;
       // regrava a cada leitura para manter o horário atualizado (valor vale "agora")

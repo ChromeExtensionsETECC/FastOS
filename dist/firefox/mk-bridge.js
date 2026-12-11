@@ -1,5 +1,28 @@
 // Mundo isolado, só no frame principal: liga o popup da extensão ao mk-main.js (mundo da página).
 if (window === window.top) {
+  let ultimoClienteDaAba = "";
+  // Dados do atendimento para o Service Desk: guardados POR CLIENTE (vários atendimentos/abas do MK)
+  // e o "atual" = o do MK que estava na frente por último.
+  window.addEventListener("etecc-sd", (ev) => {
+    try {
+      const d = JSON.parse(ev.detail);
+      if (!d || !(d.maps || d.endereco)) return;
+      chrome.storage.local.get(["servicedeskClientes", "servicedesk"], (s) => {
+        const mapa = s.servicedeskClientes || {};
+        const k = String(d.cliente || "").trim().toUpperCase();
+        if (k) mapa[k] = d;
+        const chaves = Object.keys(mapa).sort((a, b) => (mapa[b].t || 0) - (mapa[a].t || 0));
+        chaves.slice(15).forEach((x) => delete mapa[x]);
+        const out = { servicedeskClientes: mapa };
+        // "atual" = o cliente que o operador acabou de abrir/trocar nesta aba do MK (mesmo com o MK em segundo plano),
+        // ou o que está sendo visto agora
+        const trocou = k && k !== ultimoClienteDaAba;
+        ultimoClienteDaAba = k;
+        if (trocou || d.visivel || !s.servicedesk) out.servicedesk = d;
+        chrome.storage.local.set(out);
+      });
+    } catch (e) {}
+  });
   // Repassa à página o último sinal lido no AutoISP (para o checklist). Repete a cada 2 s
   // porque o mk-main.js só começa a escutar depois que a página termina de carregar.
   const enviarAutoisp = () => {
@@ -26,7 +49,8 @@ if (window === window.top) {
   // Telefone lido no Huggy e posição/tamanho do checklist (compartilhados entre os sites)
   const enviarCompartilhados = () => {
     try {
-      chrome.storage.local.get(["huggy", "huggyLista", "native", "ckPos", "rotulosRelato"], (s) => {
+      chrome.storage.local.get(["huggy", "huggyLista", "native", "ckPos", "rotulosRelato", "cfg"], (s) => {
+        window.dispatchEvent(new CustomEvent("etecc-cfg", { detail: JSON.stringify(s.cfg || null) }));
         window.dispatchEvent(new CustomEvent("etecc-huggylista", { detail: JSON.stringify(s.huggyLista || []) }));
         window.dispatchEvent(new CustomEvent("etecc-rotulos", { detail: JSON.stringify(s.rotulosRelato || null) }));
         window.dispatchEvent(new CustomEvent("etecc-huggy", { detail: JSON.stringify(s.huggy || null) }));
@@ -85,13 +109,16 @@ if (window === window.top) {
 
   chrome.runtime.onConnect.addListener((port) => {
     if (port.name !== "gerar") return;
+    const meus = new Set(); // várias janelas da extensão podem estar ligadas à mesma aba do MK
     const onResp = (ev) => {
-      try { port.postMessage(JSON.parse(ev.detail)); } catch (e) {}
+      try { const r = JSON.parse(ev.detail); if (meus.has(r.id)) port.postMessage(r); } catch (e) {}
     };
     window.addEventListener("etecc-resp", onResp);
     port.onDisconnect.addListener(() => window.removeEventListener("etecc-resp", onResp));
     port.onMessage.addListener((msg) => {
-      const detail = JSON.stringify({ id: Date.now(), atendente: msg.atendente || "", autoisp: msg.autoisp || null });
+      const id = Date.now() + Math.random();
+      meus.add(id);
+      const detail = JSON.stringify({ id, atendente: msg.atendente || "", autoisp: msg.autoisp || null });
       if (msg.type === "gerar") window.dispatchEvent(new CustomEvent("etecc-gerar", { detail }));
       if (msg.type === "estado") window.dispatchEvent(new CustomEvent("etecc-estado", { detail }));
     });
