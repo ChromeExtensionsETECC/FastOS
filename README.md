@@ -6,7 +6,7 @@
 
 Extensão de navegador que **monta o texto da O.S. sozinha** a partir do atendimento aberto no MK, mostra **qual técnico atende o endereço do cliente** (escala do dia) e envia os dados ao Service Desk.
 
-![Versão](https://img.shields.io/badge/vers%C3%A3o-0.17.0-E4002B)
+![Versão](https://img.shields.io/badge/vers%C3%A3o-0.17.1-E4002B)
 ![Manifest](https://img.shields.io/badge/Manifest-V3-830016)
 ![Navegadores](https://img.shields.io/badge/Chromium%20%7C%20Firefox%20128%2B-000000)
 
