@@ -9,6 +9,7 @@
 
   // bg/borda = caixa · txt = valor · lab = rótulos e título · ok/no = bolinha pronta/pendente · pend = valor pendente
   const TEMAS = {
+    suporte:  { bg: "rgba(10,0,2,.88)",      borda: "rgba(228,0,43,.45)",    txt: "#F7F6F2", lab: "#FF4D6A", ok: "#E4002B", no: "#5a1522", pend: "#B8B3AE" },
     claro:    { bg: "rgba(255,255,255,.82)", borda: "rgba(100,116,139,.16)", txt: "#334155", lab: "#94a3b8", ok: "#16a34a", no: "#cbd5e1", pend: "#94a3b8" },
     escuro:   { bg: "rgba(15,23,42,.86)",    borda: "rgba(148,163,184,.25)", txt: "#e2e8f0", lab: "#94a3b8", ok: "#4ade80", no: "#475569", pend: "#94a3b8" },
     verde:    { bg: "rgba(240,253,244,.88)", borda: "rgba(22,163,74,.30)",   txt: "#14532d", lab: "#4d7c5a", ok: "#16a34a", no: "#bbf7d0", pend: "#6b9a7a" },
@@ -69,7 +70,7 @@
       if (!pref) pref = lerPref(doc.defaultView);
       if (!box) box = montar(doc);
       box.style.display = "block";
-      const T = TEMAS[temaId] || TEMAS.claro;
+      const T = TEMAS[temaId] || TEMAS.suporte;
       box.style.background = T.bg;
       box.style.borderColor = T.borda;
       const min = !!pref.min;

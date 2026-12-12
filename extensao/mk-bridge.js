@@ -39,7 +39,7 @@ if (window === window.top) {
   const enviarTema = () => {
     try {
       chrome.storage.local.get(["ckCor"], (s) => {
-        window.dispatchEvent(new CustomEvent("etecc-tema", { detail: JSON.stringify(s.ckCor || "claro") }));
+        window.dispatchEvent(new CustomEvent("etecc-tema", { detail: JSON.stringify(s.ckCor || "suporte") }));
       });
     } catch (e) { /* extensão recarregada */ }
   };
