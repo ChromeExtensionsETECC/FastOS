@@ -37,11 +37,11 @@
     aoGravar: (p) => { try { chrome.storage.local.set({ ckPos: p }); } catch (e) {} },
   });
   try { chrome.storage.onChanged.addListener((c, area) => { if (area === "local" && c.ckPos) ck.definirPref(c.ckPos.newValue); }); } catch (e) {}
-  let tema = "claro";
+  let tema = "suporte";
 
   function tick() {
     try {
-      chrome.storage.local.get(["ckCor", "ckPos"], (s) => { tema = (s && s.ckCor) || "claro"; if (s && s.ckPos) ck.definirPref(s.ckPos); });
+      chrome.storage.local.get(["ckCor", "ckPos"], (s) => { tema = (s && s.ckCor) || "suporte"; if (s && s.ckPos) ck.definirPref(s.ckPos); });
       const sp = lerSoftphone();
       if (!sp) { ck.render(document, null, tema); return; } // sem o telefone na tela: esconde
       const fmt = sp.num ? formatar(sp.num) : "";

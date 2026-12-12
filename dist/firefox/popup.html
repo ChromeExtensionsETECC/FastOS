@@ -4,178 +4,264 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-  :root { --txt:#1f2937; --mut:#6b7280; --line:#e5e7eb; --acc:#0f766e; --bg:#fff; --soft:#f9fafb; --in:#fff; --tab:#f3f4f6; color-scheme: light; }
+  /* Design System Suporte Interno: vermelho #E4002B · vinho #830016 · preto · off-white #F7F6F2 */
+  :root { --txt:#F7F6F2; --mut:#B8B3AE; --line:#3A0A14; --acc:#E4002B; --act:#FF4D6A; --bg:#0A0002; --soft:#160005; --in:#160005; --tab:#1D1D1F; --bgimg:radial-gradient(circle at 85% -10%, rgba(131,0,22,.55), transparent 60%); color-scheme: dark;
+    --brand:#E4002B; --wine:#830016; --r:12px; --r-sm:8px; --sh:0 1px 2px rgba(0,0,0,.25), 0 1px 3px rgba(0,0,0,.2);
+    --acc-soft: color-mix(in srgb, var(--acc) 14%, var(--bg)); --acc-ring: color-mix(in srgb, var(--acc) 32%, transparent);
+    --ease: .15s cubic-bezier(.4,0,.2,1);
+    --font: "New Science", "Segoe UI Variable Display", "Segoe UI", system-ui, Arial, sans-serif; }
   * { box-sizing: border-box; }
-  body { width: 380px; margin: 0; padding: 12px 14px 14px; font: 13px/1.4 system-ui, "Segoe UI", Arial, sans-serif; color: var(--txt); background: var(--bg); }
-  body.tab { width: auto; max-width: 560px; margin: 0 auto; padding-top: 24px; }
-  header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
-  .osabas { display: flex; gap: 6px; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-  .ostitulo { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 15px; font-weight: 700; }
+  body { width: 380px; min-height: 200px; margin: 0; font: 13px/1.45 var(--font); color: var(--txt); background: var(--bg) var(--bgimg) no-repeat; -webkit-font-smoothing: antialiased; }
+  body.tab { width: auto; max-width: 560px; margin: 0 auto; }
+  main { padding: 14px 14px 16px; }
+  button { transition: background var(--ease), color var(--ease), border-color var(--ease), box-shadow var(--ease), transform var(--ease), opacity var(--ease), filter var(--ease); }
+  :focus-visible { outline: 2px solid var(--act); outline-offset: 2px; }
+  .ic { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .ic.sm { width: 13px; height: 13px; }
+
+  /* barra do topo */
+  .topbar { position: relative; display: flex; align-items: center; gap: 10px; height: 56px; padding: 0 12px 0 14px; background: linear-gradient(120deg, #000 0%, #2B0009 55%, #830016 130%); border-bottom: 2px solid var(--brand); box-shadow: 0 4px 18px rgba(228,0,43,.18); }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .brand img { width: 32px; height: 32px; border-radius: 9px; box-shadow: 0 0 0 1px rgba(255,255,255,.12), 0 4px 12px rgba(228,0,43,.45); }
+  .brand-t { display: flex; flex-direction: column; line-height: 1.1; min-width: 0; }
+  .brand-n { font-size: 15.5px; font-weight: 800; letter-spacing: -.01em; color: #F7F6F2; white-space: nowrap; }
+  .brand-s { font-size: 9.5px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: #FF4D6A; margin-top: 3px; white-space: nowrap; }
+  .grow { flex: 1; }
+  .gear { border: 1px solid transparent; background: rgba(247,246,242,.08); color: #F7F6F2; width: 32px; height: 32px; border-radius: 9px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; line-height: 0; }
+  .gear:hover { background: rgba(247,246,242,.16); }
+  .gear.on { background: var(--brand); box-shadow: 0 2px 10px rgba(228,0,43,.5); }
+  .gear .ic { width: 17px; height: 17px; transition: transform .3s ease; }
+  .gear.on .ic { transform: rotate(60deg); }
+
+  /* abas */
+  .tabs { display: flex; background: var(--tab); border: 1px solid var(--line); border-radius: var(--r); padding: 3px; gap: 3px; margin-bottom: 14px; }
+  .tabs button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 0; background: none; padding: 7px 14px; border-radius: 9px; font: inherit; font-weight: 600; color: var(--mut); cursor: pointer; }
+  .tabs button:hover { color: var(--txt); }
+  .tabs button.on { background: var(--brand); color: #fff; box-shadow: 0 2px 8px rgba(228,0,43,.4); }
+
+  .osabas { display: flex; gap: 6px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .ostitulo { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 15px; font-weight: 800; letter-spacing: -.01em; }
+  .ostitulo .ic { color: var(--act); }
   .ostitulo span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .osx { border: 0; background: var(--tab); color: var(--mut); width: 22px; height: 22px; border-radius: 6px; cursor: pointer; font-size: 15px; line-height: 1; }
   .osx:hover { background: #e5484d; color: #fff; }
-  .osabas .ab { display: inline-flex; align-items: center; background: var(--tab); border-radius: 6px; color: var(--mut); font-size: 12px; }
-  .osabas .ab.on { background: var(--in); color: var(--txt); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.15); }
-  .osabas .ab button { border: 0; background: none; font: inherit; color: inherit; cursor: pointer; padding: 4px 8px; max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .osabas .ab .x { padding: 4px 6px 4px 0; opacity: .6; }
-  .osabas .mais { border: 1px dashed var(--mut); background: none; color: var(--mut); border-radius: 6px; padding: 4px 8px; font-size: 12px; cursor: pointer; }
-  .tabs { display: inline-flex; background: var(--tab); border-radius: 8px; padding: 2px; }
-  .tabs button { border: 0; background: none; padding: 5px 14px; border-radius: 6px; font: inherit; color: var(--mut); cursor: pointer; }
-  .tabs button.on { background: var(--in); color: var(--txt); box-shadow: 0 1px 2px rgba(0,0,0,.08); font-weight: 600; }
-  .grow { flex: 1; }
-  .link { border: 0; background: none; color: var(--mut); font-size: 12px; cursor: pointer; padding: 2px; }
-  .link:hover { color: var(--acc); }
-  input[type=text] { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; outline: none; background: var(--in); color: var(--txt); }
-  input[type=text]:focus { border-color: var(--acc); }
-  label { display: block; font-size: 12px; color: var(--mut); margin: 0 0 4px; }
-  .btn { width: 100%; margin-top: 10px; padding: 9px; border: 0; border-radius: 8px; background: var(--acc); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
-  .btn.sec { background: var(--in); color: var(--txt); border: 1px solid var(--line); font-weight: 500; }
-  .btn:disabled { opacity: .5; cursor: default; }
+  .osabas .mais { display: inline-flex; align-items: center; gap: 5px; border: 1px dashed color-mix(in srgb, var(--mut) 55%, transparent); background: none; color: var(--mut); border-radius: var(--r-sm); padding: 5px 10px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .osabas .mais:hover { border-color: var(--act); color: var(--act); background: var(--acc-soft); }
+
+  .link { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; color: var(--mut); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; padding: 4px 6px; border-radius: 6px; }
+  .link:hover { color: var(--act); background: var(--acc-soft); }
+
+  /* campos */
+  .field { position: relative; }
+  .field > .ic { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--mut); pointer-events: none; transition: color var(--ease); }
+  .field:focus-within > .ic { color: var(--act); }
+  input[type=text] { width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: var(--r); font: inherit; outline: none; background: var(--in); color: var(--txt); transition: border-color var(--ease), box-shadow var(--ease); }
+  .field input[type=text] { padding-left: 34px; }
+  input[type=text]::placeholder { color: color-mix(in srgb, var(--mut) 65%, transparent); }
+  input[type=text]:hover { border-color: color-mix(in srgb, var(--mut) 40%, var(--line)); }
+  input[type=text]:focus { border-color: var(--acc); box-shadow: 0 0 0 3px var(--acc-ring); }
+  label { display: block; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; color: var(--mut); margin: 0 0 6px; }
+
+  /* botões */
+  .btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 12px; padding: 11px; border: 0; border-radius: var(--r); background: linear-gradient(135deg, #E4002B, #B80022); color: #fff; font: inherit; font-weight: 700; letter-spacing: .01em; cursor: pointer; box-shadow: 0 4px 14px rgba(228,0,43,.35); }
+  .btn:hover:not(:disabled) { filter: brightness(1.1); box-shadow: 0 6px 18px rgba(228,0,43,.5); }
+  .btn:active:not(:disabled) { transform: translateY(1px); filter: brightness(.95); }
+  .btn.sec { background: var(--in); color: var(--txt); border: 1px solid var(--line); font-weight: 600; box-shadow: none; }
+  .btn.sec:hover:not(:disabled) { border-color: var(--acc); color: var(--act); background: var(--acc-soft); filter: none; box-shadow: none; }
+  .btn:disabled { opacity: .45; cursor: default; box-shadow: none; }
   .muted { color: var(--mut); font-size: 12px; }
   #estado, #status { margin-top: 8px; min-height: 16px; }
-  #status { color: var(--acc); }
-  .erro { color: #b91c1c; font-size: 12px; margin-top: 6px; min-height: 0; }
-  textarea { width: 100%; height: 280px; margin-top: 10px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; font: 12px/1.4 Consolas, monospace; white-space: pre; tab-size: 8; resize: vertical; display: none; background: var(--soft); color: var(--txt); }
+  #status { color: var(--act); font-weight: 600; }
+  .erro { color: #ff6b81; font-size: 12px; margin-top: 6px; min-height: 0; }
+  textarea { width: 100%; height: 280px; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r); font: 12px/1.5 Consolas, monospace; white-space: pre; tab-size: 8; resize: vertical; display: none; background: var(--soft); color: var(--txt); outline: none; transition: border-color var(--ease), box-shadow var(--ease); }
+  textarea:focus { border-color: var(--acc); box-shadow: 0 0 0 3px var(--acc-ring); }
   .hide { display: none !important; }
   .row { display: flex; gap: 8px; margin-top: 10px; }
   .row .btn { margin-top: 0; flex: 1; }
-  .confirma { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 8px 10px; border: 1px solid #fecaca; background: #fef2f2; border-radius: 8px; font-size: 12.5px; color: #7f1d1d; }
+  .confirma { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 9px 11px; border: 1px solid color-mix(in srgb, #ef4444 40%, var(--bg)); background: color-mix(in srgb, #ef4444 12%, var(--bg)); border-radius: var(--r); font-size: 12.5px; color: var(--txt); }
   .confirma span { flex: 1; }
   .confirma .btn { margin-top: 0; width: auto; padding: 6px 10px; font-size: 12px; }
-  .btn.danger { background: #b91c1c; }
+  .btn.danger { background: #b91c1c; box-shadow: none; }
+  #miniMapa iframe { display: block; }
+  #miniMapaAbrir { display: inline-flex; align-items: center; gap: 4px; }
 
   /* rota */
-  #resultados { margin-top: 10px; max-height: 330px; overflow-y: auto; }
-  .grupo { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--mut); margin: 10px 0 4px; }
-  .tec { padding: 7px 0; border-bottom: 1px solid var(--line); }
-  .tec:last-child { border-bottom: 0; }
+  #resultados { margin-top: 10px; max-height: 330px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; padding-right: 2px; }
+  .grupo { display: flex; align-items: center; gap: 8px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .14em; color: var(--act); margin: 14px 0 6px; }
+  .grupo::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .tec { padding: 10px 12px; margin-bottom: 6px; background: var(--in); border: 1px solid var(--line); border-radius: var(--r); transition: border-color var(--ease), box-shadow var(--ease), transform var(--ease); }
+  .tec:hover { border-color: var(--wine); box-shadow: var(--sh); }
   .l1 { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-  .l1 b { font-weight: 600; }
-  .pill { font-size: 10.5px; padding: 0 6px; border-radius: 99px; background: var(--tab); color: var(--mut); }
-  .pill.moto { background: #fef3c7; color: #92400e; }
-  .pill.carro { background: #e0f2fe; color: #075985; }
+  .l1 b { font-weight: 700; }
+  .pill { font-size: 10.5px; font-weight: 700; padding: 1px 8px; border-radius: 99px; background: var(--tab); color: var(--mut); }
+  .pill.moto { background: color-mix(in srgb, #f59e0b 20%, var(--bg)); color: color-mix(in srgb, #f59e0b 75%, var(--txt)); }
+  .pill.carro { background: color-mix(in srgb, #38bdf8 18%, var(--bg)); color: color-mix(in srgb, #38bdf8 75%, var(--txt)); }
   .cidade { color: var(--mut); font-size: 12px; margin-left: auto; }
-  .obs { display: inline-block; font-size: 10.5px; padding: 0 6px; border-radius: 4px; background: #fee2e2; color: #991b1b; margin-top: 3px; }
-  .obs.n { background: #fef3c7; color: #92400e; }
-  .reg { font-size: 12px; color: var(--mut); margin-top: 2px; }
-  .reg mark { background: #ccfbf1; color: #134e4a; border-radius: 2px; padding: 0 1px; }
-  .end { padding: 8px 10px; background: var(--soft); border: 1px solid var(--line); border-radius: 8px; font-size: 12px; margin-bottom: 4px; }
-  .end .link { font-size: 12px; padding: 0; text-decoration: underline; }
-  #swatches { display: inline-flex; gap: 6px; align-items: center; }
-  .sw { width: 15px; height: 15px; border-radius: 50%; border: 1px solid rgba(0,0,0,.18); padding: 0; cursor: pointer; }
-  .sw:hover { transform: scale(1.15); }
-  .sw.on { outline: 2px solid var(--acc); outline-offset: 1.5px; }
+  .obs { display: inline-block; font-size: 10.5px; padding: 1px 7px; border-radius: 5px; background: color-mix(in srgb, #ef4444 20%, var(--bg)); color: color-mix(in srgb, #ef4444 70%, var(--txt)); margin-top: 3px; }
+  .obs.n { background: color-mix(in srgb, #f59e0b 20%, var(--bg)); color: color-mix(in srgb, #f59e0b 75%, var(--txt)); }
+  .reg { font-size: 12px; color: var(--mut); margin-top: 3px; }
+  .reg mark { background: var(--acc-soft); color: var(--act); font-weight: 700; border-radius: 3px; padding: 0 3px; }
+  .end { padding: 10px 12px; background: var(--soft); border: 1px solid var(--line); border-left: 3px solid var(--brand); border-radius: var(--r); font-size: 12px; margin-bottom: 6px; }
+  .end .link { font-size: 12px; padding: 0 2px; text-decoration: underline; }
   .lista { display: flex; flex-direction: column; }
-  .item { display: flex; justify-content: space-between; gap: 10px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--txt); padding: 6px 2px; font: inherit; text-align: left; cursor: pointer; }
-  .item:hover { background: var(--soft); }
+  .item { display: flex; justify-content: space-between; gap: 10px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--txt); padding: 7px 4px; font: inherit; text-align: left; cursor: pointer; border-radius: 6px; }
+  .item:hover { background: var(--acc-soft); }
   .item .muted { text-align: right; }
-  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
-  .chip { border: 1px solid var(--line); background: var(--in); color: var(--txt); border-radius: 99px; padding: 1px 8px; font: inherit; font-size: 11.5px; cursor: pointer; }
-  span.chip { cursor: default; }
-  .chip:hover { border-color: var(--acc); color: var(--acc); }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+  .chip { border: 1px solid var(--line); background: var(--in); color: var(--txt); border-radius: 99px; padding: 2px 9px; font: inherit; font-size: 11.5px; cursor: pointer; }
+  span.chip { cursor: default; background: var(--soft); color: var(--mut); }
+  button.chip:hover { border-color: var(--acc); color: var(--act); background: var(--acc-soft); }
   .escolha { display: flex; gap: 8px; align-items: center; margin-top: 4px; }
   .escolha select { flex: 1; min-width: 0; padding: 5px 6px; border: 1px solid var(--line); border-radius: 6px; font: inherit; font-size: 12px; background: var(--in); color: var(--txt); }
-  .vazio { color: var(--mut); padding: 14px 0; text-align: center; }
-  .rodape { display: flex; justify-content: space-between; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
-  .aviso { color: #b45309; }
+  .vazio { color: var(--mut); padding: 22px 0; text-align: center; border: 1px dashed var(--line); border-radius: var(--r); }
+  .rodape { display: flex; justify-content: space-between; margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+  .aviso { color: #fbbf24; }
+  #rotaInfo { margin-top: 8px; }
 
-  /* engrenagem e configurações */
-  .gear { border: 0; background: none; color: #9ca3af; padding: 2px; margin-left: 2px; cursor: pointer; display: inline-flex; line-height: 0; }
-  .gear:hover, .gear.on { color: var(--acc); }
-  .cfg { padding-bottom: 12px; border-bottom: 1px solid var(--line); margin-bottom: 12px; }
-  .cfg-t { font-weight: 600; margin-bottom: 6px; }
-  .cfg-l { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
-  kbd { font: 12px/1 Consolas, monospace; padding: 4px 8px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; background: var(--soft); color: var(--txt); }
-  .cfg-chk { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; color: var(--txt); margin: 0; cursor: pointer; }
-  .cfg-chk input { margin-top: 2px; }
-  .cfg-l input[type=text] { width: 62%; padding: 4px 7px; border: 1px solid var(--line); border-radius: 6px; font: inherit; font-size: 12.5px; background: var(--in); color: var(--txt); }
-  .previa { margin: 6px 0 4px; padding: 6px 8px; background: var(--soft); border-radius: 6px; font: 11.5px/1.45 Consolas, monospace; color: var(--mut); white-space: pre-wrap; }
+  /* configurações */
+  .cfg { padding: 12px 13px; margin-bottom: 10px; background: var(--soft); border: 1px solid var(--line); border-radius: var(--r); }
+  .cfg-t { display: flex; align-items: center; gap: 8px; font-weight: 700; margin-bottom: 8px; }
+  .cfg-t .ic { color: var(--act); }
+  .cfg-t { cursor: pointer; user-select: none; margin-bottom: 0; border-radius: 6px; }
+  .cfg-t:hover { color: var(--act); }
+  .cfg-body { margin-top: 10px; }
+  .cfg-seta { margin-left: auto; color: var(--mut) !important; transition: transform .2s ease; }
+  .cfg.fechada .cfg-seta { transform: rotate(-90deg); }
+  .cfg.fechada .cfg-body { display: none; }
+  .cfg-l { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; gap: 8px; }
+  kbd { font: 12px/1 Consolas, monospace; padding: 5px 9px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; background: var(--in); color: var(--txt); }
+  .cfg-chk { display: flex; gap: 9px; align-items: flex-start; font-size: 12.5px; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--txt); margin: 0 0 8px; cursor: pointer; }
+  .cfg-chk input { margin-top: 2px; accent-color: var(--acc); width: 14px; height: 14px; }
+  .cfg-l input[type=text] { width: 62%; padding: 5px 8px; border-radius: 7px; font-size: 12.5px; }
+  .previa { margin: 8px 0 6px; padding: 8px 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 7px; font: 11.5px/1.45 Consolas, monospace; color: var(--mut); white-space: pre-wrap; }
+  #swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .sw { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 5px; padding: 5px 5px 6px; border: 1px solid var(--line); border-radius: 11px; background: var(--in); color: var(--mut); font: inherit; cursor: pointer; }
+  .sw:hover { border-color: var(--sa); color: var(--txt); transform: translateY(-1px); }
+  .sw.on { border-color: var(--sa); color: var(--txt); box-shadow: 0 0 0 2px color-mix(in srgb, var(--sa) 40%, transparent); }
+  .sw-prev { position: relative; display: block; height: 34px; border-radius: 7px; background: var(--sb); border: 1px solid rgba(128,128,128,.28); overflow: hidden; }
+  .sw-prev i { position: absolute; display: block; }
+  .sw-dot { left: 6px; top: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--sa); }
+  .sw-l1 { left: 19px; top: 8px; width: 55%; height: 4px; border-radius: 2px; background: var(--sa); opacity: .85; }
+  .sw-l2 { left: 6px; bottom: 6px; width: 38%; height: 4px; border-radius: 2px; background: var(--sa); opacity: .4; }
+  .sw-n { font-size: 10.5px; font-weight: 600; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sw-ck { position: absolute; top: -6px; right: -6px; width: 16px; height: 16px; padding: 3px; border-radius: 50%; background: var(--sa); color: #fff; stroke-width: 3; opacity: 0; transform: scale(.5); box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+  .sw.on .sw-ck { opacity: 1; transform: scale(1); }
+  .sw-ck { transition: opacity var(--ease), transform var(--ease); }
 </style>
 </head>
 <body>
-  <header>
-    <img src="icons/icon-32.png" alt="" width="22" height="22" style="border-radius:6px">
-    <div class="tabs">
-      <button data-view="os" class="on">O.S.</button>
-      <button data-view="rota">Rota</button>
+  <!-- ícones (sprite) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8M8 9h2"/></symbol>
+    <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/></symbol>
+    <symbol id="i-ext" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-kbd" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10"/></symbol>
+    <symbol id="i-msg" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></symbol>
+    <symbol id="i-palette" viewBox="0 0 24 24"><circle cx="13.5" cy="6.5" r=".6"/><circle cx="17.5" cy="10.5" r=".6"/><circle cx="8.5" cy="7.5" r=".6"/><circle cx="6.5" cy="12.5" r=".6"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.7-.8 1.7-1.7 0-.4-.2-.8-.5-1.1-.3-.3-.4-.7-.4-1.1 0-.9.8-1.7 1.7-1.7H16c3 0 5.5-2.5 5.5-5.5C21.5 6 17.5 2 12 2z"/></symbol>
+  </svg>
+
+  <!-- barra do topo -->
+  <div class="topbar">
+    <div class="brand">
+      <img src="icons/icon-48.png" alt="" width="32" height="32">
+      <div class="brand-t"><span class="brand-n">O.S. Rápido</span><span class="brand-s">Suporte Interno</span></div>
     </div>
     <span class="grow"></span>
-    <span id="swatches" title="Cor do checklist"></span>
-    <button class="gear" id="engrenagem" title="Configurações" aria-label="Configurações">
-      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
-    </button>
-  </header>
+    <button class="gear" id="engrenagem" title="Configurações" aria-label="Configurações"><svg class="ic"><use href="#i-gear"/></svg></button>
+  </div>
 
-  <!-- O.S. -->
-  <section id="view-os">
-    <div id="osAbas" class="osabas">
-      <div class="ostitulo"><span id="osTituloNome"></span><button id="osFechar" class="osx hide" title="Fechar esta O.S.">×</button></div>
-      <button class="mais" id="osNova" title="Abre outra O.S. em uma janela ao lado, sem perder esta">+ Nova O.S.</button>
+  <main>
+    <div class="tabs">
+      <button data-view="os" class="on"><svg class="ic"><use href="#i-doc"/></svg>O.S.</button>
+      <button data-view="rota"><svg class="ic"><use href="#i-route"/></svg>Rota</button>
     </div>
-    <label for="nome">Atendente</label>
-    <input id="nome" type="text" placeholder="Seu nome" autocomplete="off">
-    <div id="estado" class="muted"></div>
-    <button class="btn" id="gerar">Gerar O.S.</button>
-    <div id="status"></div>
-    <div id="erro" class="erro"></div>
-    <textarea id="texto" spellcheck="false"></textarea>
-    <div id="miniMapa" class="hide" style="margin-top:6px"><div style="display:flex;align-items:flex-start;gap:6px;margin-bottom:4px"><div id="miniMapaEnd" style="font-size:12px;font-weight:600;flex:1"></div><a id="miniMapaAbrir" href="#" target="_blank" rel="noopener noreferrer" title="Abrir o mapa em uma nova guia" style="font-size:11px;font-weight:600;text-decoration:none;color:var(--acc);border:1px solid var(--line);border-radius:5px;padding:1px 6px;white-space:nowrap">↗ Abrir</a></div><iframe id="miniMapaFrame" style="width:100%;height:150px;border:1px solid #ccc;border-radius:8px" referrerpolicy="no-referrer"></iframe></div>
-    <div class="row hide" id="acoesTexto">
-      <button class="btn sec" id="copiar">Copiar</button>
-      <button class="btn sec" id="limpar">Limpar</button>
-    </div>
-    <div class="confirma hide" id="confirma">
-      <span>Apagar o texto todo?</span>
-      <button class="btn danger" id="simLimpar">Sim, apagar</button>
-      <button class="btn sec" id="naoLimpar">Cancelar</button>
-    </div>
-  </section>
 
-  <!-- Rota -->
-  <section id="view-rota" class="hide">
-    <input id="busca" type="text" placeholder="Região, bairro ou cidade…" autocomplete="off">
-    <div id="rotaInfo" class="muted" style="margin-top:6px"></div>
-    <div id="resultados"></div>
-    <div class="rodape">
-      <button class="link" id="recarregar" title="Buscar a escala de novo">↻ atualizar</button>
-      <button class="link" id="abrirSite" title="Abrir o site de O.S. para enviar a nova escala">enviar escala no site ↗</button>
-    </div>
-  </section>
-
-  <!-- Configurações (engrenagem) -->
-  <section id="view-config" class="hide">
-    <div class="cfg">
-      <div class="cfg-t">Atalho para abrir a extensão</div>
-      <div class="cfg-l">
-        <kbd id="atalhoTxt">…</kbd>
-        <button class="link" id="editarAtalho">editar ↗</button>
+    <!-- O.S. -->
+    <section id="view-os">
+      <div id="osAbas" class="osabas">
+        <div class="ostitulo"><svg class="ic"><use href="#i-doc"/></svg><span id="osTituloNome"></span><button id="osFechar" class="osx hide" title="Fechar esta O.S.">×</button></div>
+        <button class="mais" id="osNova" title="Abre outra O.S. em uma janela ao lado, sem perder esta"><svg class="ic sm"><use href="#i-plus"/></svg>Nova O.S.</button>
       </div>
-      <div class="muted" id="atalhoDica">O navegador abre a página de atalhos; lá você troca a tecla da “O.S. Rápido”.</div>
-    </div>
-    <div class="cfg">
-      <div class="cfg-t">Texto do relato (abertura do atendimento)</div>
-      <div class="muted" style="margin-bottom:6px">Edite só os nomes dos campos; pode usar mais texto e símbolos, como &gt;&gt;Operador&lt;&lt;.</div>
-      <div class="cfg-l"><span>Relato</span><input id="rotRelato" type="text" autocomplete="off" spellcheck="false"></div>
-      <div class="cfg-l"><span>Telefone</span><input id="rotTelefone" type="text" autocomplete="off" spellcheck="false"></div>
-      <div class="cfg-l"><span>Operador</span><input id="rotOperador" type="text" autocomplete="off" spellcheck="false"></div>
-      <pre id="rotPrevia" class="previa"></pre>
-      <button class="link" id="rotPadrao">restaurar padrão</button>
-    </div>
-    <div class="cfg">
-      <div class="cfg-t">Recursos (ativar / desativar)</div>
-      <label class="cfg-chk"><input type="checkbox" id="cfgCkMk"> Checklist no MK</label>
-      <label class="cfg-chk"><input type="checkbox" id="cfgCkAutoisp"> Checklist no AutoISP</label>
-      <label class="cfg-chk"><input type="checkbox" id="cfgPreRelato"> Pré-relato na abertura do atendimento</label>
-      <label class="cfg-chk"><input type="checkbox" id="cfgTelAbertura"> Preencher o telefone no pré-relato (lido do Huggy/Native)</label>
-      <div class="muted">Depois de mudar, a página do MK / AutoISP atualiza sozinha em poucos segundos.</div>
-    </div>
-    <div class="cfg">
-      <div class="cfg-t">Atualização</div>
-      <div class="cfg-l"><span id="verTxt">Versão …</span><button class="link" id="abrirAtualizar">atualizar ↗</button></div>
-      <div class="muted" id="verNova"></div>
-    </div>
-    <label class="cfg-chk"><input type="checkbox" id="abrirEmOS"> Abrir sempre na aba O.S. (e deixar o “Gerar O.S.” selecionado)</label>
-  </section>
+      <label for="nome">Atendente</label>
+      <div class="field"><svg class="ic"><use href="#i-user"/></svg><input id="nome" type="text" placeholder="Seu nome" autocomplete="off"></div>
+      <div id="estado" class="muted"></div>
+      <button class="btn" id="gerar"><svg class="ic"><use href="#i-zap"/></svg>Gerar O.S.</button>
+      <div id="status"></div>
+      <div id="erro" class="erro"></div>
+      <textarea id="texto" spellcheck="false"></textarea>
+      <div id="miniMapa" class="hide" style="margin-top:6px"><div style="display:flex;align-items:flex-start;gap:6px;margin-bottom:4px"><div id="miniMapaEnd" style="font-size:12px;font-weight:600;flex:1"></div><a id="miniMapaAbrir" href="#" target="_blank" rel="noopener noreferrer" title="Abrir o mapa em uma nova guia" style="font-size:11px;font-weight:600;text-decoration:none;color:var(--act);border:1px solid var(--line);border-radius:5px;padding:1px 6px;white-space:nowrap"><svg class="ic sm"><use href="#i-ext"/></svg>Abrir</a></div><iframe id="miniMapaFrame" style="width:100%;height:150px;border:1px solid var(--line);border-radius:10px" referrerpolicy="no-referrer"></iframe></div>
+      <div class="row hide" id="acoesTexto">
+        <button class="btn sec" id="copiar"><svg class="ic"><use href="#i-copy"/></svg><span id="copiarTxt">Copiar</span></button>
+        <button class="btn sec" id="limpar"><svg class="ic"><use href="#i-trash"/></svg>Limpar</button>
+      </div>
+      <div class="confirma hide" id="confirma">
+        <span>Apagar o texto todo?</span>
+        <button class="btn danger" id="simLimpar">Sim, apagar</button>
+        <button class="btn sec" id="naoLimpar">Cancelar</button>
+      </div>
+    </section>
+
+    <!-- Rota -->
+    <section id="view-rota" class="hide">
+      <div class="field"><svg class="ic"><use href="#i-search"/></svg><input id="busca" type="text" placeholder="Região, bairro ou cidade…" autocomplete="off"></div>
+      <div id="rotaInfo" class="muted"></div>
+      <div id="resultados"></div>
+      <div class="rodape">
+        <button class="link" id="recarregar" title="Buscar a escala de novo"><svg class="ic sm"><use href="#i-refresh"/></svg>atualizar</button>
+        <button class="link" id="abrirSite" title="Abrir o site de O.S. para enviar a nova escala">enviar escala no site<svg class="ic sm"><use href="#i-ext"/></svg></button>
+      </div>
+    </section>
+
+    <!-- Configurações (engrenagem) -->
+    <section id="view-config" class="hide">
+      <div class="cfg" data-sec="cor">
+        <div class="cfg-t"><svg class="ic"><use href="#i-palette"/></svg>Aparência e cor do checklist</div>
+        <span id="swatches" title="Cor do checklist"></span>
+      </div>
+      <div class="cfg" data-sec="atalho">
+        <div class="cfg-t"><svg class="ic"><use href="#i-kbd"/></svg>Atalho para abrir a extensão</div>
+        <div class="cfg-l">
+          <kbd id="atalhoTxt">…</kbd>
+          <button class="link" id="editarAtalho">editar<svg class="ic sm"><use href="#i-ext"/></svg></button>
+        </div>
+        <div class="muted" id="atalhoDica">O navegador abre a página de atalhos; lá você troca a tecla da “O.S. Rápido”.</div>
+      </div>
+      <div class="cfg" data-sec="relato">
+        <div class="cfg-t"><svg class="ic"><use href="#i-msg"/></svg>Texto do relato (abertura do atendimento)</div>
+        <div class="muted" style="margin-bottom:8px">Edite só os nomes dos campos; pode usar mais texto e símbolos, como &gt;&gt;Operador&lt;&lt;.</div>
+        <div class="cfg-l"><span>Relato</span><input id="rotRelato" type="text" autocomplete="off" spellcheck="false"></div>
+        <div class="cfg-l"><span>Telefone</span><input id="rotTelefone" type="text" autocomplete="off" spellcheck="false"></div>
+        <div class="cfg-l"><span>Operador</span><input id="rotOperador" type="text" autocomplete="off" spellcheck="false"></div>
+        <pre id="rotPrevia" class="previa"></pre>
+        <button class="link" id="rotPadrao"><svg class="ic sm"><use href="#i-refresh"/></svg>restaurar padrão</button>
+      </div>
+      <div class="cfg" data-sec="recursos">
+        <div class="cfg-t"><svg class="ic"><use href="#i-sliders"/></svg>Recursos (ativar / desativar)</div>
+        <label class="cfg-chk"><input type="checkbox" id="cfgCkMk"> Checklist no MK</label>
+        <label class="cfg-chk"><input type="checkbox" id="cfgCkAutoisp"> Checklist no AutoISP</label>
+        <label class="cfg-chk"><input type="checkbox" id="cfgPreRelato"> Pré-relato na abertura do atendimento</label>
+        <label class="cfg-chk"><input type="checkbox" id="cfgTelAbertura"> Preencher o telefone no pré-relato (lido do Huggy/Native)</label>
+        <div class="muted">Depois de mudar, a página do MK / AutoISP atualiza sozinha em poucos segundos.</div>
+      </div>
+      <div class="cfg" data-sec="atualizacao">
+        <div class="cfg-t"><svg class="ic"><use href="#i-down"/></svg>Atualização</div>
+        <div class="cfg-l"><span id="verTxt">Versão …</span><button class="link" id="abrirAtualizar">atualizar ↗</button></div>
+        <div class="muted" id="verNova"></div>
+      </div>
+      <label class="cfg-chk"><input type="checkbox" id="abrirEmOS"> Abrir sempre na aba O.S. (e deixar o “Gerar O.S.” selecionado)</label>
+    </section>
+  </main>
 
   <script src="rota-lib.js"></script>
   <script src="popup.js"></script>

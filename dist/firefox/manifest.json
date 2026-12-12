@@ -1,7 +1,7 @@
 ﻿{
     "manifest_version":  3,
     "name":  "O.S. Rápido - MK",
-    "version":  "0.16.0",
+    "version":  "0.17.0",
     "description":  "Gera o texto da O.S. a partir do atendimento no MK, mostra o técnico da região na escala do dia e envia os dados ao Service Desk.",
     "permissions":  [
                         "storage",

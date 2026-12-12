@@ -508,9 +508,9 @@
     try { CFG = JSON.parse(ev.detail || "null") || {}; } catch (e) { CFG = {}; }
   });
   // Cor do checklist (escolhida no popup; chega pela ponte, mk-bridge.js)
-  let TEMA = "claro";
+  let TEMA = "suporte";
   window.addEventListener("etecc-tema", (ev) => {
-    try { TEMA = JSON.parse(ev.detail || '"claro"') || "claro"; } catch (e) {}
+    try { TEMA = JSON.parse(ev.detail || '"suporte"') || "suporte"; } catch (e) {}
   });
 
   // O desenho (caixa, cores, arrastar, minimizar) está em checklist-ui.js, compartilhado com o AutoISP

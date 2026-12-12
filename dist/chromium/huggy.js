@@ -42,14 +42,14 @@
     aoGravar: (p) => { try { chrome.storage.local.set({ ckPos: p }); } catch (e) {} },
   });
   try { chrome.storage.onChanged.addListener((c, area) => { if (area === "local" && c.ckPos) ck.definirPref(c.ckPos.newValue); }); } catch (e) {}
-  let tema = "claro";
+  let tema = "suporte";
 
   function tick() {
     try {
       const tel = valorApos(ROTULO_CEL, (v) => ehNumero(v));
       const nome = valorApos(ROTULO_NOME, naoVazio);
       const temPainel = /Dados de contato/i.test((document.body && document.body.innerText) || "");
-      chrome.storage.local.get(["ckCor", "ckPos"], (s) => { tema = (s && s.ckCor) || "claro"; if (s && s.ckPos) ck.definirPref(s.ckPos); });
+      chrome.storage.local.get(["ckCor", "ckPos"], (s) => { tema = (s && s.ckCor) || "suporte"; if (s && s.ckPos) ck.definirPref(s.ckPos); });
       if (!tel && !temPainel) { ck.render(document, null, tema); return; } // fora de uma conversa: esconde
       const fmt = tel ? formatar(tel) : "";
       ck.render(document, [{ t: "Celular", ok: !!tel, v: tel ? fmt : "não achei na tela" }], tema);

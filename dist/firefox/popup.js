@@ -260,8 +260,8 @@ $("simLimpar").addEventListener("click", () => {
 async function copiarTexto() {
   try { await navigator.clipboard.writeText(texto.value); }
   catch (e) { texto.select(); document.execCommand("copy"); }
-  copiar.textContent = "Copiado ✓";
-  setTimeout(() => (copiar.textContent = "Copiar"), 1600);
+  $("copiarTxt").textContent = "Copiado ✓";
+  setTimeout(() => ($("copiarTxt").textContent = "Copiar"), 1600);
 }
 copiar.addEventListener("click", copiarTexto);
 
@@ -329,8 +329,41 @@ gerar.addEventListener("click", () => {
   });
 });
 
+// ---------- seções recolhíveis das configurações (estado salvo em storage) ----------
+function montarSecoes(fechados) {
+  const lista = new Set(fechados);
+  document.querySelectorAll("#view-config .cfg[data-sec]").forEach((sec) => {
+    const tit = sec.querySelector(".cfg-t");
+    if (!tit || sec.querySelector(".cfg-body")) return;
+    const corpo = document.createElement("div");
+    corpo.className = "cfg-body";
+    while (tit.nextSibling) corpo.appendChild(tit.nextSibling);
+    sec.appendChild(corpo);
+    const seta = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    seta.setAttribute("class", "ic cfg-seta");
+    seta.innerHTML = '<use href="#i-chev"/>';
+    tit.appendChild(seta);
+    tit.setAttribute("role", "button");
+    tit.tabIndex = 0;
+    const aplicar = (fechada) => {
+      sec.classList.toggle("fechada", fechada);
+      tit.setAttribute("aria-expanded", String(!fechada));
+    };
+    aplicar(lista.has(sec.dataset.sec));
+    const alternar = () => {
+      const fechada = !sec.classList.contains("fechada");
+      aplicar(fechada);
+      fechada ? lista.add(sec.dataset.sec) : lista.delete(sec.dataset.sec);
+      store.set({ cfgFechados: [...lista] });
+    };
+    tit.addEventListener("click", alternar);
+    tit.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); alternar(); } });
+  });
+}
+
 // ---------- cor do checklist (aplicada na tela do MK em ~2 s) ----------
 const CORES = [
+  { id: "suporte", nome: "Suporte Interno", bg: "#0A0002", acc: "#E4002B" },
   { id: "claro", nome: "Claro", bg: "#ffffff", acc: "#16a34a" },
   { id: "escuro", nome: "Escuro", bg: "#0f172a", acc: "#4ade80" },
   { id: "verde", nome: "Verde", bg: "#f0fdf4", acc: "#16a34a" },
@@ -341,6 +374,7 @@ const CORES = [
 ];
 // A cor escolhida também pinta o próprio popup (variáveis CSS do popup.html)
 const TEMAS_POPUP = {
+  suporte:  { acc: "#E4002B", act: "#FF4D6A", bg: "#0A0002", soft: "#160005", line: "#3A0A14", txt: "#F7F6F2", mut: "#B8B3AE", in: "#160005", tab: "#1D1D1F", bgimg: "radial-gradient(circle at 85% -10%, rgba(131,0,22,.55), transparent 60%)", scheme: "dark" },
   claro:    { acc: "#0f766e", bg: "#ffffff", soft: "#f9fafb", line: "#e5e7eb", txt: "#1f2937", mut: "#6b7280", in: "#ffffff", tab: "#f3f4f6", scheme: "light" },
   escuro:   { acc: "#4ade80", bg: "#0f172a", soft: "#1e293b", line: "#334155", txt: "#e2e8f0", mut: "#94a3b8", in: "#1e293b", tab: "#1e293b", scheme: "dark" },
   verde:    { acc: "#16a34a", bg: "#f0fdf4", soft: "#dcfce7", line: "#bbf7d0", txt: "#14532d", mut: "#4d7c5a", in: "#ffffff", tab: "#dcfce7", scheme: "light" },
@@ -353,13 +387,17 @@ function aplicarTemaPopup(id) {
   const t = TEMAS_POPUP[id] || TEMAS_POPUP.claro;
   const st = document.documentElement.style;
   for (const k of ["acc", "bg", "soft", "line", "txt", "mut", "in", "tab"]) st.setProperty("--" + k, t[k]);
+  st.setProperty("--act", t.act || t.acc);
+  st.setProperty("--bgimg", t.bgimg || "none");
   st.colorScheme = t.scheme;
 }
 function desenharCores(atual) {
   aplicarTemaPopup(atual);
   $("swatches").innerHTML = CORES.map((c) =>
-    `<button class="sw ${c.id === atual ? "on" : ""}" data-cor="${c.id}" title="${c.nome}" ` +
-    `style="background:linear-gradient(135deg, ${c.bg} 50%, ${c.acc} 50%)"></button>`).join("");
+    `<button class="sw ${c.id === atual ? "on" : ""}" data-cor="${c.id}" title="${c.nome}" aria-label="${c.nome}" aria-pressed="${c.id === atual}" style="--sb:${c.bg};--sa:${c.acc}">` +
+    `<span class="sw-prev"><i class="sw-dot"></i><i class="sw-l1"></i><i class="sw-l2"></i></span>` +
+    `<span class="sw-n">${c.nome}</span>` +
+    `<svg class="ic sw-ck" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></button>`).join("");
 }
 $("swatches").addEventListener("click", (ev) => {
   const b = ev.target.closest && ev.target.closest("[data-cor]");
@@ -538,12 +576,13 @@ $("abrirSite").addEventListener("click", () => {
 
 // ---------- início ----------
 (async function init() {
-  const s = await store.get(["atendente", "ultimaOS", "osJan_" + JAN_ID, "rota", "viewAtual", "aliases", "ckCor", "abrirEmOS", "rotulosRelato"]);
+  const s = await store.get(["atendente", "ultimaOS", "osJan_" + JAN_ID, "rota", "viewAtual", "aliases", "ckCor", "abrirEmOS", "rotulosRelato", "cfgFechados"]);
   mostrarRotulos({ ...ROTULOS_PADRAO, ...(s.rotulosRelato || {}) });
   focarGerar = s.abrirEmOS !== false; // padrão: abrir na aba O.S.
   $("abrirEmOS").checked = focarGerar;
   nome.value = s.atendente || "";
-  desenharCores(s.ckCor || "claro");
+  desenharCores(s.ckCor || "suporte");
+  montarSecoes(s.cfgFechados || []);
   const salva = s["osJan_" + JAN_ID];
   if (salva) minhaAba = { id: JAN_ID, nome: salva.nome || "", texto: salva.texto || "" };
   else if (!EH_JANELA && s.ultimaOS) minhaAba.texto = s.ultimaOS;
