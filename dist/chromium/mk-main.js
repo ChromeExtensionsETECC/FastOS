@@ -150,6 +150,44 @@
     };
   }
 
+  // ---------- coordenada registrada pelo técnico no app ----------
+  // Tela: Históricos da Conexão > última O.S. > "Interações APP's Móveis"; vale a linha "Iniciando Serviço"
+  const RE_COORD = /(-?\d{1,2}\.\d{3,})[\s,;]+(-?\d{1,3}\.\d{3,})/;
+  function lerCoordenadaGrid(g) {
+    const cols = g.config.columns;
+    const col = (re) => cols.find((c) => re.test((c.header && c.header[0] && c.header[0].text) || ""));
+    const cCoord = col(/Coordenada/i), cDesc = col(/Descri/i), cData = col(/Data/i);
+    if (!cCoord || !cDesc) return null;
+    let melhor = null;
+    for (const r of g.serialize()) {
+      const texto = (c) => String((g.getText && r.id != null ? g.getText(r.id, c.id) : r[c.id]) || "");
+      if (!/Iniciando\s+Servi/i.test(texto(cDesc))) continue;
+      const m = RE_COORD.exec(texto(cCoord));
+      if (!m || (!Number(m[1]) && !Number(m[2]))) continue;
+      const d = cData && /(\d{2})\/(\d{2})\/(\d{4})\D+(\d{2}):(\d{2})(?::(\d{2}))?/.exec(texto(cData));
+      const quando = d ? new Date(+d[3], d[2] - 1, +d[1], +d[4], +d[5], +(d[6] || 0)).getTime() : 0;
+      if (!melhor || quando >= melhor.quando) melhor = { lat: m[1], lng: m[2], quando };
+    }
+    return melhor;
+  }
+  function guardarCoordenadaTecnico() {
+    const key = clientKey();
+    if (!key || !findHistFrame()) return; // só vale a O.S. aberta a partir do histórico deste cliente
+    for (const w of allFrames(window.top)) {
+      try {
+        if (!w.webix) continue;
+        for (const el of w.document.querySelectorAll(".webix_dtable")) {
+          if (!el.getBoundingClientRect().width) continue;
+          const g = w.webix.$$(el);
+          const c = g && lerCoordenadaGrid(g);
+          const atual = entry(key).coord;
+          if (c && (!atual || c.quando >= atual.quando)) entry(key).coord = c; // fica com o serviço mais recente
+        }
+      } catch (e) {}
+    }
+  }
+  const coordenadaTecnico = () => (CACHE[clientKey()] || {}).coord || null;
+
   // Roda em segundo plano: guarda cadastro e, quando a aba da prancheta carrega, as sessões
   function observe() {
     try {
@@ -165,6 +203,7 @@
       }
     } catch (e) {}
     try { guardarEnderecoCadastro(); } catch (e) {}
+    try { guardarCoordenadaTecnico(); } catch (e) {}
     // manda o endereço lido (log ou cadastro) para a ponte descobrir o técnico da região
     try { window.dispatchEvent(new CustomEvent("etecc-endereco", { detail: JSON.stringify(enderecoAtual()) })); } catch (e) {}
     try { window.dispatchEvent(new CustomEvent("etecc-sd", { detail: JSON.stringify(dadosServiceDesk()) })); } catch (e) {}
@@ -409,6 +448,8 @@
   const enderecoAtual = () => semLink(readEndereco()) || (enderecoCadastro() || {}).rota || "";
   // Link do Google Maps (busca pelo endereço, sem chave nem consulta externa: abre o Maps já no endereço)
   function linkMaps() {
+    const tec = coordenadaTecnico(); // ponto marcado pelo técnico no local: é o mais preciso
+    if (tec) return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(tec.lat + "," + tec.lng);
     const cad = enderecoCadastro();
     const log = readEndereco();
     const pronto = (cad && cad.link) || acharLinkMaps(log); // o cadastro/atendimento já tem o link do Maps: usa ele
@@ -491,7 +532,7 @@
       { t: "Sinal", ok: !!sg.sinal, v: sg.sinal || (sg.aviso || "abra o cliente no AutoISP") },
       { t: "Telefone", ok: !!tel, v: tel || "não achei no log" },
       { t: "Endereço", ok: !!end, v: end ? (endLog ? end : end + " (do cadastro)") : "não achei no log; abra o cadastro do cliente" },
-      { t: "Maps", ok: !!maps, v: maps ? "link pronto" : "depende do endereço" },
+      { t: "Maps", ok: !!maps, v: coordenadaTecnico() ? "coordenada do técnico" : maps ? "link pronto" : "depende do endereço" },
       { t: "Técnico", ok: !!end && TECNICO.ok, v: end ? (TECNICO.linha || "consultando…") : "depende do endereço" },
       {
         t: "Equip.", ok: !!(equip.roteador && equip.onu),

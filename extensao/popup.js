@@ -165,7 +165,7 @@ function atualizarMiniMapa() {
   }
   if (!q) { box.classList.add("hide"); miniMapaQ = ""; return; }
   box.classList.remove("hide");
-  $("miniMapaEnd").textContent = "📍 " + q;
+  $("miniMapaEnd").textContent = /^-?\d+\.\d+,\s*-?\d+\.\d+$/.test(q) ? "📍 Coordenada do técnico (" + q + ")" : "📍 " + q;
   if (q === miniMapaQ) return;
   miniMapaQ = q;
   const frame = $("miniMapaFrame");
