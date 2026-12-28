@@ -109,6 +109,26 @@
     });
     return ins[0].value.trim();
   }
+  // "Username" (PPPoE) do rodapé de Históricos da Conexão. Só vale se o "Cliente" da janela for o do atendimento.
+  function readUsername(cliente) {
+    for (const w of allFrames(window.top)) {
+      try {
+        const doc = w.document;
+        const lab = [...doc.querySelectorAll("*")].find(
+          (e) => e.children.length <= 1 && /^\s*Username\s*$/.test(e.textContent || "") && e.getBoundingClientRect().width > 0
+        );
+        if (!lab) continue;
+        const l = lab.getBoundingClientRect();
+        // o campo logo abaixo do rótulo (se estiver vazio, não pega o vizinho)
+        const campo = [...doc.querySelectorAll("input")].find((i) => {
+          const r = i.getBoundingClientRect();
+          return r.width > 0 && Math.abs(r.left - l.left) < 20 && r.top >= l.top && r.top - l.bottom < 30;
+        });
+        if (campo && campo.value && mesmoCliente(readNomeCliente(doc), cliente)) return campo.value.trim();
+      } catch (e) {}
+    }
+    return "";
+  }
   function clientKey() {
     const A = findAtendFrame();
     return A ? readNomeCliente(A.document) : "";
@@ -132,7 +152,10 @@
   }
   function dadosServiceDesk() {
     const key = clientKey();
+    buscarApi(key);
     const c = CACHE[key] || {};
+    const login = key ? readUsername(key) : "";
+    if (login) entry(key).pppoe = login; // lembra depois que a janela é fechada
     const eq = readEquipamentos();
     const quedas = fresh(c.sess)
       ? c.sess.rows
@@ -144,9 +167,9 @@
       : "";
     const sg = escolherSinal(AUTOISP, key);
     return {
-      maps: linkMaps(), endereco: enderecoAtual(), cliente: key || "",
-      telefone: readTelefone(), roteador: eq.roteador || "", onu: eq.onu || "",
-      clienteDesde: c.cadastro || "", quedas, sinal: sg.sinal || "", relato: lerRelato(), visivel: document.visibilityState === "visible", t: Date.now(),
+      maps: linkMaps(), endereco: enderecoAtual(), cliente: key || "", pppoe: (key && (CACHE[key] || {}).pppoe) || "",
+      telefone: telefoneAtual(), roteador: eq.roteador || "", onu: eq.onu || "",
+      clienteDesde: c.cadastro || apiDoCliente().clienteDesde || "", quedas, sinal: sg.sinal || "", relato: lerRelato(), visivel: document.visibilityState === "visible", t: Date.now(),
     };
   }
 
@@ -443,7 +466,33 @@
     if (!meus.size || iguais < Math.min(2, meus.size)) return; // é o cadastro de outra pessoa: não usa
     entry(key).endCad = { rota: enderecoParaRota(cad), maps: enderecoParaMaps(cad), link: acharLinkMaps(cad.compl) || acharLinkMaps(cad.referencia), t: Date.now() };
   }
-  const enderecoCadastro = () => (CACHE[clientKey()] || {}).endCad || null;
+  // ---------- cadastro pela API do MK (mk-api.js) ----------
+  // Completa o que a tela não mostrar; o que está na tela continua valendo.
+  const apiDoCliente = () => (CACHE[clientKey()] || {}).api || {};
+  function buscarApi(key) {
+    if (!key) return Promise.resolve();
+    const c = entry(key);
+    if (c.apiPedido) return c.apiPedido;
+    const validade = c.api && !c.api.aviso ? CACHE_MAX_AGE : 15 * 1000;
+    if (c.api && Date.now() - c.api.t < validade) return Promise.resolve();
+    c.apiPedido = window.EteccMkApi.consultarCliente(key, window.top.__eteccMkToken)
+      .then((r) => { c.api = r; })
+      .finally(() => { c.apiPedido = null; });
+    return c.apiPedido;
+  }
+  // O cadastro é da pessoa, não da conexão: endereço/ponto só valem se o atendimento não disser outro lugar.
+  function enderecoDaApi() {
+    const a = apiDoCliente();
+    if (!a.rota) return null;
+    const simples = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+    const log = simples(readEndereco());
+    const [rua] = simples(a.rota).split(" numero ");
+    const numero = (simples(a.rota).match(/ numero (\S+)/) || [])[1];
+    if (log && !(log.startsWith(rua + " numero " + numero + " "))) return null;
+    return { rota: a.rota, maps: a.maps, link: a.link, coord: a.coord };
+  }
+  const enderecoCadastro = () => (CACHE[clientKey()] || {}).endCad || enderecoDaApi();
+  const telefoneAtual = () => readTelefone() || apiDoCliente().telefone || "";
   // endereço usado na O.S., no checklist e na escala: o do log; se faltar, o do cadastro
   const enderecoAtual = () => semLink(readEndereco()) || (enderecoCadastro() || {}).rota || "";
   // Link do Google Maps (busca pelo endereço, sem chave nem consulta externa: abre o Maps já no endereço)
@@ -454,6 +503,8 @@
     const log = readEndereco();
     const pronto = (cad && cad.link) || acharLinkMaps(log); // o cadastro/atendimento já tem o link do Maps: usa ele
     if (pronto) return pronto;
+    const ponto = (enderecoDaApi() || {}).coord; // coordenada do cadastro: mais precisa que buscar pelo texto
+    if (ponto) return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(ponto.lat + "," + ponto.lng);
     let q = "";
     if (cad && cad.maps) {
       q = cad.maps; // cadastro do cliente: campos separados (rua, número, bairro, cidade), sem complemento
@@ -522,13 +573,15 @@
     if (!findAtendFrame()) return null;
     const c = CACHE[clientKey()] || {};
     const equip = readEquipamentos();
-    const tel = readTelefone();
+    const tel = telefoneAtual();
     const endLog = readEndereco();
     const end = enderecoAtual();
     const maps = linkMaps();
-    const desde = c.cadastro || "";
+    const desde = c.cadastro || apiDoCliente().clienteDesde || "";
     const sg = escolherSinal(AUTOISP, clientKey());
+    const api = apiDoCliente();
     return [
+      { t: "API MK", ok: !!api.t && !api.aviso, v: !api.t ? "consultando…" : api.aviso || "cadastro carregado" },
       { t: "Sinal", ok: !!sg.sinal, v: sg.sinal || (sg.aviso || "abra o cliente no AutoISP") },
       { t: "Telefone", ok: !!tel, v: tel || "não achei no log" },
       { t: "Endereço", ok: !!end, v: end ? (endLog ? end : end + " (do cadastro)") : "não achei no log; abra o cadastro do cliente" },
@@ -586,13 +639,44 @@
     return F;
   }
 
+  // Última O.S. válida desta conexão. Sem conseguir ler, deixa em branco (não afirma "Não").
+  async function lerHistoricoOS(F, report) {
+    try {
+      report("Lendo as O.S. anteriores…");
+      const ehListaOS = (h) => h.includes("Tipo de O.S.");
+      await clickAndRead(F, "Relação de ordens de serviço", ehListaOS);
+      const g = findGrid(F, ehListaOS);
+      if (!g) throw new Error("lista não carregou");
+      const escolhida = window.EteccMkOS.escolherOS(window.EteccMkOS.linhasDaGrade(g));
+      if (!escolhida) return { recente: "Não" };
+      const base = { recente: "Sim", tipo: escolhida.tipo }; // a data é a do fechamento, lida dentro da O.S.
+      try {
+        report("Lendo o encerramento da O.S. " + escolhida.codigo + "…");
+        const dona = allFrames(window.top).find((w) => { try { return w.webix && w.webix.$$(g.config.id) === g; } catch (e) { return false; } });
+        const lido = await window.EteccMkOS.lerEncerramento(window.top, dona, g, escolhida);
+        base.encerramento = lido.texto;
+        base.data = lido.data;
+      } catch (e) {
+        console.warn("[O.S. Rápido] encerramento:", e);
+        report("Não consegui ler o encerramento; preencha à mão.");
+      }
+      return base;
+    } catch (e) {
+      console.warn("[O.S. Rápido] histórico de O.S.:", e);
+      report("Não consegui ler as O.S. anteriores.");
+      return {};
+    }
+  }
+
   async function collect(report) {
     const F = await ensureHistFrame(report);
     const key = clientKey() || "(sem nome)";
     const c = entry(key);
     const equip = readEquipamentos();
-    const telefone = readTelefone();
-    const clienteDesde = readCadastro(F) || c.cadastro || "";
+    report("Consultando o cadastro pela API…");
+    await buscarApi(clientKey()); // nunca falha: sem API, segue só com a tela
+    const telefone = telefoneAtual();
+    const clienteDesde = readCadastro(F) || c.cadastro || apiDoCliente().clienteDesde || "";
 
     // Sessões de conexão (histórico de quedas)
     let sessRows;
@@ -608,7 +692,9 @@
       .sort((a, b) => b.ini - a.ini)
       .map((s) => ({ inicio: fmtDTS(s.ini), fim: s.fim ? fmtDTS(s.fim) : "", motivo: s.motivo }));
 
-    return { clienteDesde, telefone, roteador: equip.roteador, onu: equip.onu, quedas, maps: linkMaps() };
+    const historico = await lerHistoricoOS(F, report);
+
+    return { historico, clienteDesde, telefone, roteador: equip.roteador, onu: equip.onu, quedas, maps: linkMaps() };
   }
 
   // ---------- sinal da fibra (lido no AutoISP pelo autoisp.js) ----------
@@ -620,7 +706,14 @@
     return x[0] === y[0] && x[x.length - 1] === y[y.length - 1];
   }
   // Devolve { sinal, aviso }. Só usa o sinal se for recente e (quando dá para conferir) do mesmo cliente.
-  function escolherSinal(a, clienteMK) {
+  // Primeiro o que a extensão consultou no AutoISP; a leitura da tela do AutoISP fica de reserva.
+  function escolherSinal(tela, clienteMK) {
+    const api = AUTOISP_API && mesmoCliente(AUTOISP_API.nome, clienteMK) && Date.now() - AUTOISP_API.t <= SINAL_MAX_AGE ? AUTOISP_API : null;
+    if (api && (api.sinal || api.status)) return escolherSinalTela(api, clienteMK);
+    const daTela = escolherSinalTela(tela, clienteMK);
+    return daTela.sinal || !api ? daTela : { sinal: "", aviso: api.aviso };
+  }
+  function escolherSinalTela(a, clienteMK) {
     if (!a || (!a.sinal && !a.status)) return { sinal: "", aviso: "Sinal: abra o cliente no AutoISP para preencher" };
     if (Date.now() - a.t > SINAL_MAX_AGE) return { sinal: "", aviso: "Sinal do AutoISP desatualizado (>30 min); reabra o cliente lá" };
     const igual = mesmoCliente(a.nome, clienteMK);
@@ -629,6 +722,11 @@
     const texto = a.status ? (a.sinal ? `${a.status} · ${a.sinal}` : a.status) : a.sinal;
     return { sinal: texto, aviso: igual === null ? "Sinal preenchido, mas não consegui conferir o nome do cliente" : "" };
   }
+
+  let AUTOISP_API = null;
+  window.addEventListener("etecc-autoisp-api", (ev) => {
+    try { AUTOISP_API = JSON.parse(ev.detail || "null"); } catch (e) { AUTOISP_API = null; }
+  });
 
   // dado do AutoISP enviado pela ponte (mk-bridge.js)
   let AUTOISP = null;
@@ -661,10 +759,12 @@
     L.push("");
     L.push("");
     L.push("=== HISTÓRICO ===");
-    L.push("Recente Suporte/OS: Não");
-    L.push("Tipo:");
-    L.push("Data:");
-    L.push("Encerramento:");
+    const h = d.historico || {};
+    const linha = (rotulo, valor) => L.push(valor ? `${rotulo}: ${valor}` : `${rotulo}:`);
+    linha("Recente Suporte/OS", h.recente);
+    linha("Tipo", h.tipo);
+    linha("Data", h.data);
+    linha("Encerramento", h.encerramento);
     L.push("");
     L.push("=== ATENDIMENTO ===");
     L.push(`Atendente: ${atendente || ""}`);
