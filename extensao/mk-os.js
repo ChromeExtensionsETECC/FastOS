@@ -37,18 +37,29 @@
 
   const limparTexto = (t) => String(t || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean).join("\n");
 
-  // O formulário do técnico é longo: quando há "RELATO DO CLIENTE", só essa parte interessa.
-  // Ela vai até a próxima pergunta do formulário (linha toda em maiúsculas terminada em ":" ou "?").
-  const ehPergunta = (l) => /[:?]$/.test(l) && l.length >= 8 && l === l.toUpperCase() && /\p{Lu}/u.test(l);
+  // O formulário do técnico é longo: quando há uma destas seções, só ela interessa (a primeira da lista vence).
+  const SECOES = [/^relato do cliente\s*(:|$)/i, /^detalhes adicionais sobre o atendimento\s*(:|$)/i];
+  const maiusculas = (l) => l === l.toUpperCase() && /\p{Lu}/u.test(l);
+  // A seção vai até a próxima pergunta (linha em maiúsculas terminada em ":" ou "?") ou o próximo título.
+  const ehPergunta = (l) => /[:?]$/.test(l) && l.length >= 8 && maiusculas(l);
+  const ehSeparador = (l) => /^[-=_]{4,}$/.test(l);
+  function fimDaSecao(linhas) {
+    const i = linhas.findIndex((l) => ehPergunta(l) || ehSeparador(l) || /^--.*--$/.test(l));
+    if (i < 0) return linhas.length;
+    // título sublinhado ("INDICAÇÃO" + "-----"): o título também já é da próxima seção
+    return ehSeparador(linhas[i]) && i > 0 && maiusculas(linhas[i - 1]) ? i - 1 : i;
+  }
   function parteRelevante(texto) {
     const linhas = limparTexto(texto).split("\n");
-    const inicio = linhas.findIndex((l) => /^relato do cliente\s*(:|$)/i.test(l));
-    if (inicio < 0) return linhas.join("\n");
-    const resto = linhas.slice(inicio + 1);
-    const fim = resto.findIndex(ehPergunta);
-    const naMesmaLinha = linhas[inicio].replace(/^relato do cliente\s*:?\s*/i, "");
-    const relato = [naMesmaLinha, ...(fim < 0 ? resto : resto.slice(0, fim))].filter(Boolean).join("\n");
-    return relato || linhas.join("\n");
+    for (const secao of SECOES) {
+      const inicio = linhas.findIndex((l) => secao.test(l));
+      if (inicio < 0) continue;
+      const resto = linhas.slice(inicio + 1);
+      const naMesmaLinha = linhas[inicio].replace(secao, "").replace(/^\s*:?\s*/, "");
+      const parte = [naMesmaLinha, ...resto.slice(0, fimDaSecao(resto))].filter(Boolean).join("\n");
+      if (parte) return parte;
+    }
+    return linhas.join("\n");
   }
 
   // "Data/Hora fechamento técnico" não tem id: é o único campo da tela com data e hora.

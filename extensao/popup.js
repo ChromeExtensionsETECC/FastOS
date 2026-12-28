@@ -64,8 +64,8 @@ $("editarAtalho").addEventListener("click", () => {
 });
 let focarGerar = true;
 // recursos ligados/desligados (padrão: tudo ligado)
-const CFG_PADRAO = { ckMk: true, ckAutoisp: true, preRelato: true, telAbertura: false }; // telefone na abertura: desligado por padrão
-const CFG_CAMPOS = { cfgCkMk: "ckMk", cfgCkAutoisp: "ckAutoisp", cfgPreRelato: "preRelato", cfgTelAbertura: "telAbertura" };
+const CFG_PADRAO = { ckMk: true, ckAutoisp: true, preRelato: true, telAbertura: false, histOS: true }; // telefone na abertura: desligado por padrão
+const CFG_CAMPOS = { cfgCkMk: "ckMk", cfgCkAutoisp: "ckAutoisp", cfgPreRelato: "preRelato", cfgTelAbertura: "telAbertura", cfgHistOS: "histOS" };
 async function carregarCfg() {
   const s = await store.get(["cfg"]);
   const cfg = { ...CFG_PADRAO, ...(s.cfg || {}) };

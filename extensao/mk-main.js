@@ -692,7 +692,8 @@
       .sort((a, b) => b.ini - a.ini)
       .map((s) => ({ inicio: fmtDTS(s.ini), fim: s.fim ? fmtDTS(s.fim) : "", motivo: s.motivo }));
 
-    const historico = await lerHistoricoOS(F, report);
+    // desligado no popup: nem abre a lista de O.S.
+    const historico = CFG.histOS === false ? null : await lerHistoricoOS(F, report);
 
     return { historico, clienteDesde, telefone, roteador: equip.roteador, onu: equip.onu, quedas, maps: linkMaps() };
   }
@@ -758,14 +759,19 @@
     if (quedas) L.push(quedas);
     L.push("");
     L.push("");
-    L.push("=== HISTÓRICO ===");
-    const h = d.historico || {};
-    const linha = (rotulo, valor) => L.push(valor ? `${rotulo}: ${valor}` : `${rotulo}:`);
-    linha("Recente Suporte/OS", h.recente);
-    linha("Tipo", h.tipo);
-    linha("Data", h.data);
-    linha("Encerramento", h.encerramento);
-    L.push("");
+    // null = busca desligada no popup (sem o bloco); {} = não deu para ler (campos em branco para preencher)
+    if (d.historico !== null) {
+      L.push("=== HISTÓRICO ===");
+      const h = d.historico || {};
+      const linha = (rotulo, valor) => L.push(valor ? `${rotulo}: ${valor}` : `${rotulo}:`);
+      linha("Recente Suporte/OS", h.recente);
+      if (h.recente !== "Não") {
+        linha("Tipo", h.tipo);
+        linha("Data", h.data);
+        linha("Encerramento", h.encerramento);
+      }
+      L.push("");
+    }
     L.push("=== ATENDIMENTO ===");
     L.push(`Atendente: ${atendente || ""}`);
     L.push("Autorização por Exceção: Não");

@@ -41,7 +41,12 @@ test("o texto da O.S. traz o histórico; se não deu para ler, não afirma 'Não
   const montar = new Function("fmtDate", "PERIODO_PADRAO", trecho + "return buildTexto;")(() => "28/12/2026", "Comercial");
   const com = montar({ historico: { recente: "Sim", tipo: "REPARO", data: "01/12/2026", encerramento: "Trocado o conector" } }, "Ana");
   assert.match(com, /Recente Suporte\/OS: Sim\nTipo: REPARO\nData: 01\/12\/2026\nEncerramento: Trocado o conector\n/);
-  assert.match(montar({ historico: { recente: "Não" } }, "Ana"), /Recente Suporte\/OS: Não\nTipo:\nData:\nEncerramento:\n/);
+  const sem = montar({ historico: { recente: "Não" } }, "Ana");
+  assert.match(sem, /=== HISTÓRICO ===\nRecente Suporte\/OS: Não\n\n=== ATENDIMENTO ===/);
+  // opção desligada no popup: o bloco inteiro sai do texto
+  const desligado = montar({ historico: null }, "Ana");
+  assert.doesNotMatch(desligado, /HISTÓRICO ===|Recente Suporte/);
+  assert.match(desligado, /\n\n=== ATENDIMENTO ===/);
   assert.match(montar({}, "Ana"), /Recente Suporte\/OS:\nTipo:\n/);
 });
 
@@ -93,4 +98,23 @@ test("a data é a do fechamento técnico, lida na aba Encerramento", async () =>
 test("sem um único campo de data e hora, a data fica em branco", async () => {
   assert.strictEqual((await lerEncerramento(...telaFalsa(["operador"]))).data, "");
   assert.strictEqual((await lerEncerramento(...telaFalsa(["21/12/2026 08:08:57", "22/12/2026 18:12:45"]))).data, "");
+});
+
+test("sem relato, fica só o que vem em DETALHES ADICIONAIS SOBRE O ATENDIMENTO", () => {
+  const texto = ["ORDEM DE SERVIÇO - COMPLETA", "Criado.....: 01/12/2026", "-- DESCRIÇÃO DA O.S --",
+    "DETALHES ADICIONAIS SOBRE O ATENDIMENTO:", "Trocado o roteador.", "", "Cliente ciente.",
+    "INDICAÇÃO", "---------------------", "Solicitada.....: Não"].join("\n");
+  assert.strictEqual(parteRelevante(texto), "Trocado o roteador.\nCliente ciente.");
+});
+
+test("o recorte dos detalhes também para em outro título ou pergunta", () => {
+  const cabeca = "-- DESCRIÇÃO DA O.S --\nDetalhes adicionais sobre o atendimento: Ajustado o sinal.\n";
+  for (const fim of ["-- MATERIAIS --\nCabo", "=============\nFIM", "METRAGEM DE CABO:\n30"]) {
+    assert.strictEqual(parteRelevante(cabeca + fim), "Ajustado o sinal.");
+  }
+});
+
+test("havendo as duas seções, vale o RELATO DO CLIENTE", () => {
+  const texto = "DETALHES ADICIONAIS SOBRE O ATENDIMENTO:\nVisita.\nRELATO DO CLIENTE:\nSem sinal.";
+  assert.strictEqual(parteRelevante(texto), "Sem sinal.");
 });
