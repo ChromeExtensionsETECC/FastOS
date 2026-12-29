@@ -3,30 +3,6 @@ if (window === window.top) {
   let ultimoClienteDaAba = "";
   // Dados do atendimento para o Service Desk: guardados POR CLIENTE (vários atendimentos/abas do MK)
   // e o "atual" = o do MK que estava na frente por último.
-  // Sinal direto do AutoISP: consulta quando o cliente do atendimento muda e renova a cada 5 min
-  // (30 s se não veio sinal, por exemplo antes de fazer o login no AutoISP).
-  let consultado = { chave: "", t: 0, resultado: null };
-  const enviarApi = () => window.dispatchEvent(new CustomEvent("etecc-autoisp-api", { detail: JSON.stringify(consultado.resultado) }));
-  window.addEventListener("etecc-sd", (ev) => {
-    try {
-      const d = JSON.parse(ev.detail);
-      const nome = String(d.cliente || "").trim();
-      const pppoe = String(d.pppoe || "").trim();
-      if (!nome) return;
-      const chave = nome + "|" + pppoe;
-      const r = consultado.resultado;
-      const validade = r && !(r.sinal || r.status) ? 30 * 1000 : 5 * 60 * 1000;
-      if (chave === consultado.chave && Date.now() - consultado.t < validade) return enviarApi();
-      consultado = { chave, t: Date.now(), resultado: chave === consultado.chave ? r : null };
-      enviarApi(); // troca de conexão: descarta na hora o sinal da anterior
-      const pedido = consultado;
-      chrome.runtime.sendMessage({ type: "autoisp", nome, pppoe }, (resposta) => {
-        if (chrome.runtime.lastError || pedido !== consultado) return; // o cliente já mudou
-        consultado.resultado = resposta || null;
-        enviarApi();
-      });
-    } catch (e) { /* extensão recarregada */ }
-  });
   window.addEventListener("etecc-sd", (ev) => {
     try {
       const d = JSON.parse(ev.detail);
