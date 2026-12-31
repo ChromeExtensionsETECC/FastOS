@@ -20,14 +20,14 @@ const store = {
 let viewAnterior = "os"; // para a engrenagem voltar de onde saiu
 function mostrar(view) {
   if (view !== "config") viewAnterior = view;
-  document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.view === view));
+  document.querySelectorAll(".tabs button[data-view]").forEach((b) => b.classList.toggle("on", b.dataset.view === view));
   for (const v of ["os", "rota", "config"]) $("view-" + v).classList.toggle("hide", v !== view);
   $("engrenagem").classList.toggle("on", view === "config");
   if (view !== "config") store.set({ viewAtual: view });
   if (view === "rota") $("busca").focus();
   if (view === "config") { carregarAtalho(); carregarCfg(); checarVersaoNova(); }
 }
-document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => mostrar(b.dataset.view)));
+document.querySelectorAll(".tabs button[data-view]").forEach((b) => b.addEventListener("click", () => mostrar(b.dataset.view)));
 $("engrenagem").addEventListener("click", () => mostrar($("view-config").classList.contains("hide") ? "config" : viewAnterior));
 
 // ---------- configurações: atalho de teclado e aba inicial ----------
@@ -223,7 +223,7 @@ async function fecharAba() {
   if (!EH_JANELA) return;
   if (minhaAba.texto && !confirm("Fechar esta O.S. (" + (minhaAba.nome || "sem nome") + ")? O texto dela será perdido.")) return;
   const st = await store.get(["osJanelas"]);
-  chrome.storage.local.remove("osJan_" + JAN_ID);
+  chrome.storage.local.remove(["osJan_" + JAN_ID, "osForm_" + JAN_ID]);
   chrome.storage.local.set({ osJanelas: (st.osJanelas || []).filter((x) => x.id !== JAN_ID) }, () => window.close());
 }
 $("osNova").addEventListener("click", novaAba);
@@ -266,6 +266,7 @@ async function copiarTexto() {
 copiar.addEventListener("click", copiarTexto);
 
 let port = null;
+let capturaMk = null; // leitura do MK pedida por outro tipo de O.S.: não mexe no texto da Geral
 async function conectar() {
   if (!hasChrome || !chrome.tabs) { gerar.disabled = true; return; }
   // callback (em vez de promessa) para funcionar igual em Chrome, Edge, Opera, Brave, Vivaldi e Firefox
@@ -289,6 +290,7 @@ async function conectar() {
       port = null;
       gerar.disabled = true;
       erro.textContent = "Sem conexão com a página. Recarregue a aba do MK (F5).";
+      if (capturaMk) { const c = capturaMk; capturaMk = null; c.fim("", erro.textContent); }
     }
   });
   port.onMessage.addListener((m) => {
@@ -301,7 +303,12 @@ async function conectar() {
       const t = abaAtiva();
       if (m.payload) { t.nome = String(m.payload).trim(); desenharAbas(); }
     } else if (m.type === "status") {
-      status.textContent = m.payload;
+      if (capturaMk) capturaMk.status(m.payload);
+      else status.textContent = m.payload;
+    } else if (capturaMk && (m.type === "result" || m.type === "error")) {
+      const c = capturaMk; capturaMk = null;
+      if (m.type === "result") c.fim(m.payload);
+      else c.fim("", m.payload);
     } else if (m.type === "result") {
       gerar.disabled = false;
       status.textContent = /^Sinal/.test(status.textContent) ? "Pronto · copiado ✓ · " + status.textContent : "Pronto · copiado ✓";

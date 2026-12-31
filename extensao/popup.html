@@ -35,9 +35,40 @@
 
   /* abas */
   .tabs { display: flex; background: var(--tab); border: 1px solid var(--line); border-radius: var(--r); padding: 3px; gap: 3px; margin-bottom: 14px; }
-  .tabs button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 0; background: none; padding: 7px 14px; border-radius: 9px; font: inherit; font-weight: 600; color: var(--mut); cursor: pointer; }
-  .tabs button:hover { color: var(--txt); }
-  .tabs button.on { background: var(--brand); color: #fff; box-shadow: 0 2px 8px rgba(228,0,43,.4); }
+  .tabs button, .tipo-wrap > button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 0; background: none; padding: 7px 14px; border-radius: 9px; font: inherit; font-weight: 600; color: var(--mut); cursor: pointer; }
+  .tabs button:hover, .tipo-wrap > button:hover { color: var(--txt); }
+  .tabs button.on, .tipo-wrap > button.on { background: var(--brand); color: #fff; box-shadow: 0 2px 8px rgba(228,0,43,.4); }
+
+  .tipo-wrap { position: relative; flex: 1.8; display: flex; min-width: 0; }
+  .tipo-wrap > button { width: 100%; padding: 7px 8px; }
+  #tipoNome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .menu { position: absolute; top: calc(100% + 6px); left: -3px; z-index: 20; min-width: 100%; width: max-content; padding: 4px; background: var(--tab); border: 1px solid var(--line); border-radius: var(--r); box-shadow: 0 10px 26px rgba(0,0,0,.45); }
+  .menu button { display: block; width: 100%; text-align: left; border: 0; background: none; color: var(--txt); font: inherit; padding: 7px 12px; border-radius: 8px; cursor: pointer; }
+  .menu button:hover { background: var(--acc-soft); }
+  .menu button.on { color: var(--act); font-weight: 700; }
+
+  /* formulário dos outros tipos de O.S. */
+  .campo { margin-top: 10px; }
+  .campo select, .campo input[type=date], textarea.curta { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r); font: inherit; background: var(--in); color: var(--txt); outline: none; }
+  textarea.curta { display: block; height: 58px; margin: 0; white-space: pre-wrap; resize: vertical; }
+  .campo select:focus, .campo input[type=date]:focus { border-color: var(--acc); box-shadow: 0 0 0 3px var(--acc-ring); }
+  .campo .cfg-chk { margin: 0; }
+  #tLimpar { flex: 0 0 auto; width: auto; padding: 11px 16px; }
+  .opcoes { display: flex; gap: 6px; }
+  .opcoes button { flex: 1; padding: 7px 6px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--in); color: var(--mut); font: inherit; font-weight: 600; cursor: pointer; }
+  .opcoes button.on { border-color: var(--acc); background: var(--acc-soft); color: var(--txt); }
+  .campo.falta > label { color: #ff6b81; }
+  .campo.falta input, .campo.falta select, .campo.falta textarea, .campo.falta .opcoes button { border-color: #ff6b81; }
+  #tSaida { display: block; height: 220px; }
+  #tStatus { margin-top: 8px; color: var(--act); font-weight: 600; min-height: 16px; }
+
+  /* tamanho da tela */
+  body.janela { width: auto; min-width: 360px; }
+  body.dimensionado main { overflow-y: auto; }
+  body.dimensionado #resultados { max-height: max(200px, calc(var(--alt) - 250px)); }
+  body.dimensionado #texto { height: max(160px, calc(var(--alt) - 320px)); }
+  #alca { position: fixed; left: 0; bottom: 0; width: 16px; height: 16px; cursor: nesw-resize; touch-action: none; z-index: 30; background: linear-gradient(45deg, transparent 3px, var(--mut) 3px 4px, transparent 4px 7px, var(--mut) 7px 8px, transparent 8px); opacity: .7; }
+  #alca:hover { opacity: 1; }
 
   .osabas { display: flex; gap: 6px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
   .ostitulo { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 15px; font-weight: 800; letter-spacing: -.01em; }
@@ -178,12 +209,16 @@
       <div class="brand-t"><span class="brand-n">O.S. Rápido</span><span class="brand-s">Suporte Interno</span></div>
     </div>
     <span class="grow"></span>
+    <button class="gear hide" id="soltar" title="Abrir em janela própria (redimensiona livremente)" aria-label="Abrir em janela própria"><svg class="ic"><use href="#i-ext"/></svg></button>
     <button class="gear" id="engrenagem" title="Configurações" aria-label="Configurações"><svg class="ic"><use href="#i-gear"/></svg></button>
   </div>
 
   <main>
     <div class="tabs">
-      <button data-view="os" class="on"><svg class="ic"><use href="#i-doc"/></svg>O.S.</button>
+      <div class="tipo-wrap">
+        <button data-view="os" id="abaOS" class="on" aria-haspopup="menu" aria-expanded="false" title="Clique para escolher o tipo de O.S."><svg class="ic"><use href="#i-doc"/></svg><span id="tipoNome">O.S. Geral</span><svg class="ic sm"><use href="#i-chev"/></svg></button>
+        <div id="tipoMenu" class="menu hide" role="menu"></div>
+      </div>
       <button data-view="rota"><svg class="ic"><use href="#i-route"/></svg>Rota</button>
     </div>
 
@@ -193,8 +228,11 @@
         <div class="ostitulo"><svg class="ic"><use href="#i-doc"/></svg><span id="osTituloNome"></span><button id="osFechar" class="osx hide" title="Fechar esta O.S.">×</button></div>
         <button class="mais" id="osNova" title="Abre outra O.S. em uma janela ao lado, sem perder esta"><svg class="ic sm"><use href="#i-plus"/></svg>Nova O.S.</button>
       </div>
+      <div id="atendenteBox">
       <label for="nome">Atendente</label>
       <div class="field"><svg class="ic"><use href="#i-user"/></svg><input id="nome" type="text" placeholder="Seu nome" autocomplete="off"></div>
+      </div>
+      <div id="osGeral">
       <div id="estado" class="muted"></div>
       <button class="btn" id="gerar"><svg class="ic"><use href="#i-zap"/></svg>Gerar O.S.</button>
       <div id="status"></div>
@@ -209,6 +247,27 @@
         <span>Apagar o texto todo?</span>
         <button class="btn danger" id="simLimpar">Sim, apagar</button>
         <button class="btn sec" id="naoLimpar">Cancelar</button>
+      </div>
+      </div>
+
+      <!-- demais tipos de O.S. (os-tipos.js / popup-tipos.js) -->
+      <div id="osTipo" class="hide">
+        <div id="tCampos"></div>
+        <div class="row">
+          <button class="btn" id="tGerar"><svg class="ic"><use href="#i-zap"/></svg>Gerar O.S.</button>
+          <button class="btn sec" id="tLimpar"><svg class="ic"><use href="#i-trash"/></svg>Limpar</button>
+        </div>
+        <div id="tStatus"></div>
+        <div id="tErro" class="erro"></div>
+        <textarea id="tSaida" class="hide" spellcheck="false"></textarea>
+        <div class="row hide" id="tAcoes">
+          <button class="btn sec" id="tRecopiar"><svg class="ic"><use href="#i-copy"/></svg>Copiar</button>
+        </div>
+        <div id="tPonto" class="hide">
+          <div class="grupo">O.S. de ponto adicional</div>
+          <div id="tPontoCampos"></div>
+          <button class="btn" id="tCopiarPonto"><svg class="ic"><use href="#i-copy"/></svg>Copiar O.S. de ponto adicional</button>
+        </div>
       </div>
     </section>
 
@@ -263,8 +322,12 @@
       <label class="cfg-chk"><input type="checkbox" id="abrirEmOS"> Abrir sempre na aba O.S. (e deixar o “Gerar O.S.” selecionado)</label>
     </section>
   </main>
+  <div id="alca" class="hide" title="Arraste para redimensionar (duplo clique volta ao padrão)"></div>
 
   <script src="rota-lib.js"></script>
   <script src="popup.js"></script>
+  <script src="os-tipos.js"></script>
+  <script src="popup-tipos.js"></script>
+  <script src="popup-tamanho.js"></script>
 </body>
 </html>
